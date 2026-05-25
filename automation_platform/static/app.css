@@ -232,6 +232,55 @@ dd {
   grid-template-columns: minmax(420px, 1.2fr) minmax(360px, 0.8fr);
 }
 
+.plane-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.plane-card {
+  min-width: 0;
+  padding: 15px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.plane-card > span {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eef1f5;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.plane-card.ready > span {
+  background: #dcfae6;
+  color: var(--success);
+}
+
+.plane-card.pending > span {
+  background: #fef0c7;
+  color: var(--warning);
+}
+
+.plane-card h2 {
+  margin-top: 10px;
+}
+
+.plane-card strong {
+  display: block;
+  margin-top: 12px;
+  font-size: 28px;
+  line-height: 1;
+}
+
 .panel {
   overflow: hidden;
 }
@@ -244,6 +293,10 @@ dd {
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);
   background: var(--panel-soft);
+}
+
+.panel-body {
+  padding: 14px 16px;
 }
 
 .table-wrap {
@@ -354,9 +407,52 @@ button:disabled {
 }
 
 .status.running,
-.status.queued {
+.status.queued,
+.status.not_configured {
   background: #fef0c7;
   color: var(--warning);
+}
+
+.timeline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 10px 0 22px;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  min-width: 0;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.timeline strong,
+.timeline span {
+  display: block;
+}
+
+.timeline span {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.timeline .done {
+  border-color: #a7f3d0;
+}
+
+.timeline .failed {
+  border-color: #fecdca;
+}
+
+.timeline .waiting {
+  border-color: #fedf89;
 }
 
 .detail-grid {

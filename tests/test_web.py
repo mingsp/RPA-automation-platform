@@ -93,6 +93,10 @@ def test_dashboard_page_shows_platform_summary(tmp_path):
     assert "Worker 池" in response.text
     assert "资源锁" in response.text
     assert "产物中心" in response.text
+    assert "控制平面" in response.text
+    assert "执行平面" in response.text
+    assert "产物流水线" in response.text
+    assert "交付通道" in response.text
     assert "finance" in response.text
 
 
@@ -105,6 +109,19 @@ def test_api_jobs_returns_registered_jobs(tmp_path):
     payload = response.json()
     assert payload["jobs"][0]["id"] == "finance-weekly-export"
     assert payload["jobs"][0]["schedule"]["day_of_week"] == "monday"
+
+
+def test_api_overview_returns_platform_planes(tmp_path):
+    client, _runner = make_client(tmp_path)
+
+    response = client.get("/api/overview")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert [plane["key"] for plane in payload["planes"]] == ["control", "execution", "artifact", "delivery"]
+    assert payload["metrics"]["jobs"] == 1
+    assert payload["integrations"][0]["name"] == "钉钉"
+    assert payload["integrations"][0]["status"] == "not_configured"
 
 
 def test_api_run_creates_queued_run_and_invokes_runner(tmp_path):
@@ -150,6 +167,17 @@ def test_artifacts_page_lists_files_generated_by_runs(tmp_path):
     assert "taobao.xlsx" in response.text
     assert "财务周数据导出" in response.text
     assert f"/runs/{run.id}/artifacts/0/download" in response.text
+
+
+def test_integrations_page_shows_delivery_channels(tmp_path):
+    client, _runner = make_client(tmp_path)
+
+    response = client.get("/integrations")
+
+    assert response.status_code == 200
+    assert "交付通道" in response.text
+    assert "钉钉" in response.text
+    assert "待配置" in response.text
 
 
 def test_environment_page_shows_cdp_status(tmp_path, monkeypatch):
@@ -200,6 +228,10 @@ def test_run_detail_links_to_log_manifest_and_artifact_downloads(tmp_path):
     assert f"/runs/{run.id}/log/download" in response.text
     assert f"/runs/{run.id}/manifest/download" in response.text
     assert f"/runs/{run.id}/artifacts/0/download" in response.text
+    assert "生命周期" in response.text
+    assert "排队" in response.text
+    assert "执行" in response.text
+    assert "完成" in response.text
 
 
 def test_download_endpoints_return_recorded_files(tmp_path):

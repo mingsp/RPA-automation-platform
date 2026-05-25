@@ -6,7 +6,7 @@ Build a local-first automation operations platform for SpanAI scripts. The platf
 
 The first production workflow is `finance-weekly-export`. The same platform must later host finance, realtime, T-1, and other non-Playwright automation jobs.
 
-Detailed enterprise requirements and phased rollout are tracked in `docs/enterprise-platform-blueprint.md`.
+Detailed enterprise requirements and phased rollout are tracked in `docs/enterprise-platform-blueprint.md`. Open-source reference notes are tracked in `docs/reference-architecture.md`.
 
 ## Repository Boundaries
 
@@ -20,8 +20,10 @@ Detailed enterprise requirements and phased rollout are tracked in `docs/enterpr
 flowchart LR
   user["业务同事"] --> web["Automation Platform UI"]
   web --> registry["Job Registry YAML"]
+  web --> control["Control Plane View Models"]
   web --> scheduler["Scheduler"]
   web --> runner["Runner"]
+  control --> store
   scheduler --> runner
   runner --> scripts["Automation Packages"]
   scripts --> browser["Chrome CDP Session"]

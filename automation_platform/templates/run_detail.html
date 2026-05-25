@@ -19,15 +19,25 @@
   <div><dt>开始</dt><dd>{{ run.started_at or "" }}</dd></div>
   <div><dt>结束</dt><dd>{{ run.finished_at or "" }}</dd></div>
   <div><dt>返回码</dt><dd>{{ run.return_code if run.return_code is not none else "" }}</dd></div>
-  <div><dt>日志</dt><dd>{% if run.log_file %}<a href="/runs/{{ run.id }}/log/download">{{ run.log_file }}</a>{% endif %}</dd></div>
-  <div><dt>Manifest</dt><dd>{% if run.manifest_path %}<a href="/runs/{{ run.id }}/manifest/download">{{ run.manifest_path }}</a>{% endif %}</dd></div>
+  <div><dt>日志</dt><dd>{% if run.log_file %}<a href="/runs/{{ run.id }}/log/download">{{ run.log_file|basename }}</a>{% endif %}</dd></div>
+  <div><dt>Manifest</dt><dd>{% if run.manifest_path %}<a href="/runs/{{ run.id }}/manifest/download">{{ run.manifest_path|basename }}</a>{% endif %}</dd></div>
 </dl>
+
+<h2>生命周期</h2>
+<ol class="timeline">
+  {% for step in timeline %}
+  <li class="{{ step.state }}">
+    <strong>{{ step.label }}</strong>
+    <span>{{ step.timestamp or step.state }}</span>
+  </li>
+  {% endfor %}
+</ol>
 
 {% if run.artifacts %}
 <h2>产物</h2>
 <ul class="artifact-list">
   {% for artifact in run.artifacts %}
-  <li><a href="/runs/{{ run.id }}/artifacts/{{ loop.index0 }}/download">{{ artifact }}</a></li>
+  <li><a href="/runs/{{ run.id }}/artifacts/{{ loop.index0 }}/download">{{ artifact|basename }}</a></li>
   {% endfor %}
 </ul>
 {% endif %}

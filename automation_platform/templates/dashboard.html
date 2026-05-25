@@ -39,12 +39,23 @@
   </div>
   <div>
     <dt>资源锁</dt>
-    <dd>{{ stats.resource_lock_count }}</dd>
+    <dd>{{ stats.resource_locks }}</dd>
   </div>
   <div>
     <dt>产物中心</dt>
-    <dd>{{ stats.artifact_count }}</dd>
+    <dd>{{ stats.artifacts }}</dd>
   </div>
+</section>
+
+<section class="plane-grid">
+  {% for plane in planes %}
+  <div class="plane-card {{ plane.status }}">
+    <span>{{ plane.status }}</span>
+    <h2>{{ plane.name }}</h2>
+    <strong>{{ plane.primary_metric }}</strong>
+    <p>{{ plane.summary }}</p>
+  </div>
+  {% endfor %}
 </section>
 
 <section class="ops-grid">

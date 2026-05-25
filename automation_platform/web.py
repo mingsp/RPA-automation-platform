@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from .control_plane import build_platform_overview, run_timeline
 from .dispatcher import RunDispatcher
 from .environment import check_cdp_endpoint
 from .registry import AutomationJob, load_registry
@@ -51,6 +52,7 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
     app = FastAPI(title="SpanAI Automation Platform", lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     templates = Jinja2Templates(directory=TEMPLATE_DIR)
+    templates.env.filters["basename"] = lambda value: Path(str(value)).name
     app.state.settings = settings
     app.state.jobs = jobs
     app.state.jobs_by_id = jobs_by_id
@@ -69,32 +71,23 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
     def dashboard_page(request: Request) -> HTMLResponse:
         runs = store.list_runs()
         artifacts = store.list_artifacts()
+        overview = build_platform_overview(jobs, runs, artifacts, settings)
         category_counts: dict[str, int] = {}
         for job in jobs:
             category_counts[job.category] = category_counts.get(job.category, 0) + 1
-        resource_names = sorted({resource for job in jobs for resource in job.resources})
-        stats = {
-            "jobs": len(jobs),
-            "enabled_jobs": sum(1 for job in jobs if job.enabled),
-            "success_runs": sum(1 for run in runs if run.status == "success"),
-            "failed_runs": sum(1 for run in runs if run.status == "failed"),
-            "running_runs": sum(1 for run in runs if run.status in {"queued", "running"}),
-            "queued_runs": sum(1 for run in runs if run.status == "queued"),
-            "max_parallel_runs": settings.max_parallel_runs,
-            "artifact_count": len(artifacts),
-            "resource_lock_count": len(resource_names),
-        }
         latest_runs = runs[:8]
         return templates.TemplateResponse(
             request,
             "dashboard.html",
             {
-                "stats": stats,
+                "stats": overview.metrics,
+                "planes": overview.planes,
+                "integrations": overview.integration_channels,
                 "category_counts": category_counts,
                 "latest_runs": latest_runs,
                 "latest_artifacts": artifacts[:5],
                 "jobs_by_id": jobs_by_id,
-                "resource_names": resource_names,
+                "resource_names": overview.resource_names,
             },
         )
 
@@ -135,6 +128,15 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
             {"artifacts": store.list_artifacts(), "jobs_by_id": jobs_by_id},
         )
 
+    @app.get("/integrations", response_class=HTMLResponse)
+    def integrations_page(request: Request) -> HTMLResponse:
+        overview = build_platform_overview(jobs, store.list_runs(), store.list_artifacts(), settings)
+        return templates.TemplateResponse(
+            request,
+            "integrations.html",
+            {"integrations": overview.integration_channels},
+        )
+
     @app.get("/environment", response_class=HTMLResponse)
     def environment_page(request: Request) -> HTMLResponse:
         browser_environment = check_cdp_endpoint(settings.cdp_endpoint)
@@ -156,7 +158,7 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
         return templates.TemplateResponse(
             request,
             "run_detail.html",
-            {"run": run, "log_text": log_text},
+            {"run": run, "timeline": run_timeline(run), "log_text": log_text},
         )
 
     @app.get("/runs/{run_id}/artifacts/{artifact_index}/download")
@@ -184,6 +186,10 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
     @app.get("/api/jobs")
     def api_jobs() -> dict[str, Any]:
         return {"jobs": [_job_to_dict(job) for job in jobs]}
+
+    @app.get("/api/overview")
+    def api_overview() -> dict[str, Any]:
+        return build_platform_overview(jobs, store.list_runs(), store.list_artifacts(), settings).to_dict()
 
     @app.post("/api/jobs/{job_id}/run")
     def api_run_job(job_id: str) -> dict[str, Any]:
@@ -244,7 +250,6 @@ def _job_to_dict(job: AutomationJob) -> dict[str, Any]:
         "artifact_root": str(job.outputs.artifact_root),
         "resources": list(job.resources),
     }
-
 
 def _run_to_dict(run: RunRecord) -> dict[str, Any]:
     return {

@@ -9,6 +9,7 @@ Core platform docs:
 - `DESIGN.md`: enterprise UI and product design source of truth.
 - `docs/system-architecture.md`: current architecture overview.
 - `docs/enterprise-platform-blueprint.md`: target enterprise architecture, parallel execution, and async export roadmap.
+- `docs/reference-architecture.md`: notes from Airflow, Temporal, Kestra, and n8n that inform the platform split.
 
 ## Local Layout
 

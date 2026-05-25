@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% block title %}交付通道 - SpanAI Automation{% endblock %}
+{% block content %}
+<section class="section-head">
+  <div>
+    <h1>交付通道</h1>
+    <p>集中管理文件推送、通知和外部系统分发。</p>
+  </div>
+</section>
+
+<section class="ops-grid">
+  {% for channel in integrations %}
+  <div class="panel">
+    <div class="panel-head">
+      <h2>{{ channel.name }}</h2>
+      <span class="status {{ channel.status }}">{{ "待配置" if channel.status == "not_configured" else channel.status }}</span>
+    </div>
+    <div class="panel-body">
+      <p>{{ channel.summary }}</p>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}

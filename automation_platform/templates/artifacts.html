@@ -18,7 +18,7 @@
       <th>状态</th>
       <th>大小</th>
       <th>完成时间</th>
-      <th>路径</th>
+      <th>存储</th>
     </tr>
   </thead>
   <tbody>
@@ -30,7 +30,7 @@
       <td><span class="status {{ artifact.status }}">{{ artifact.status }}</span></td>
       <td>{{ artifact.size_bytes if artifact.size_bytes is not none else "" }}</td>
       <td>{{ artifact.finished_at or artifact.created_at }}</td>
-      <td><code>{{ artifact.path }}</code></td>
+      <td><code>local</code></td>
     </tr>
     {% endfor %}
     {% if not artifacts %}
