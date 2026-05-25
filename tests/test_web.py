@@ -100,3 +100,61 @@ def test_runs_page_lists_run_history(tmp_path):
     assert response.status_code == 200
     assert "finance-weekly-export" in response.text
     assert "#1" in response.text
+
+
+def test_run_detail_links_to_log_manifest_and_artifact_downloads(tmp_path):
+    client, _runner = make_client(tmp_path)
+    store = client.app.state.store
+    run = store.create_run("finance-weekly-export")
+    log_file = tmp_path / "run.log"
+    manifest = tmp_path / "manifest.json"
+    artifact = tmp_path / "taobao.xlsx"
+    log_file.write_text("real execution log", encoding="utf-8")
+    manifest.write_text('{"status": "success"}', encoding="utf-8")
+    artifact.write_bytes(b"fake excel bytes")
+    store.mark_running(run.id, log_file)
+    store.finish_run(
+        run.id,
+        status="success",
+        return_code=0,
+        manifest_path=manifest,
+        artifacts=[str(artifact)],
+    )
+
+    response = client.get(f"/runs/{run.id}")
+
+    assert response.status_code == 200
+    assert f"/runs/{run.id}/log/download" in response.text
+    assert f"/runs/{run.id}/manifest/download" in response.text
+    assert f"/runs/{run.id}/artifacts/0/download" in response.text
+
+
+def test_download_endpoints_return_recorded_files(tmp_path):
+    client, _runner = make_client(tmp_path)
+    store = client.app.state.store
+    run = store.create_run("finance-weekly-export")
+    log_file = tmp_path / "run.log"
+    manifest = tmp_path / "manifest.json"
+    artifact = tmp_path / "taobao.xlsx"
+    log_file.write_text("real execution log", encoding="utf-8")
+    manifest.write_text('{"status": "success"}', encoding="utf-8")
+    artifact.write_bytes(b"fake excel bytes")
+    store.mark_running(run.id, log_file)
+    store.finish_run(
+        run.id,
+        status="success",
+        return_code=0,
+        manifest_path=manifest,
+        artifacts=[str(artifact)],
+    )
+
+    artifact_response = client.get(f"/runs/{run.id}/artifacts/0/download")
+    manifest_response = client.get(f"/runs/{run.id}/manifest/download")
+    log_response = client.get(f"/runs/{run.id}/log/download")
+
+    assert artifact_response.status_code == 200
+    assert artifact_response.content == b"fake excel bytes"
+    assert manifest_response.status_code == 200
+    assert manifest_response.json() == {"status": "success"}
+    assert log_response.status_code == 200
+    assert "real execution log" in log_response.text

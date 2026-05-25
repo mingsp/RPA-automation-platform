@@ -1,6 +1,11 @@
 {% extends "layout.html" %}
 {% block title %}运行 #{{ run.id }} - SpanAI Automation{% endblock %}
 {% block content %}
+{% if run.status in ["queued", "running"] %}
+<script>
+  window.setTimeout(function () { window.location.reload(); }, 5000);
+</script>
+{% endif %}
 <section class="section-head">
   <div>
     <h1>运行 #{{ run.id }}</h1>
@@ -14,15 +19,15 @@
   <div><dt>开始</dt><dd>{{ run.started_at or "" }}</dd></div>
   <div><dt>结束</dt><dd>{{ run.finished_at or "" }}</dd></div>
   <div><dt>返回码</dt><dd>{{ run.return_code if run.return_code is not none else "" }}</dd></div>
-  <div><dt>日志</dt><dd>{{ run.log_file or "" }}</dd></div>
-  <div><dt>Manifest</dt><dd>{{ run.manifest_path or "" }}</dd></div>
+  <div><dt>日志</dt><dd>{% if run.log_file %}<a href="/runs/{{ run.id }}/log/download">{{ run.log_file }}</a>{% endif %}</dd></div>
+  <div><dt>Manifest</dt><dd>{% if run.manifest_path %}<a href="/runs/{{ run.id }}/manifest/download">{{ run.manifest_path }}</a>{% endif %}</dd></div>
 </dl>
 
 {% if run.artifacts %}
 <h2>产物</h2>
 <ul class="artifact-list">
   {% for artifact in run.artifacts %}
-  <li>{{ artifact }}</li>
+  <li><a href="/runs/{{ run.id }}/artifacts/{{ loop.index0 }}/download">{{ artifact }}</a></li>
   {% endfor %}
 </ul>
 {% endif %}
@@ -35,4 +40,3 @@
 <h2>日志</h2>
 <pre class="log">{{ log_text }}</pre>
 {% endblock %}
-

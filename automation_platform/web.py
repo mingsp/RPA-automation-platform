@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -98,6 +98,28 @@ def create_app(settings: Settings | None = None, runner: Any | None = None) -> F
             {"run": run, "log_text": log_text},
         )
 
+    @app.get("/runs/{run_id}/artifacts/{artifact_index}/download")
+    def download_artifact(run_id: int, artifact_index: int) -> FileResponse:
+        run = _run_or_404(store, run_id)
+        artifacts = run.artifacts or []
+        if artifact_index < 0 or artifact_index >= len(artifacts):
+            raise HTTPException(status_code=404, detail="Artifact not found")
+        return _file_response(artifacts[artifact_index])
+
+    @app.get("/runs/{run_id}/manifest/download")
+    def download_manifest(run_id: int) -> FileResponse:
+        run = _run_or_404(store, run_id)
+        if not run.manifest_path:
+            raise HTTPException(status_code=404, detail="Manifest not recorded")
+        return _file_response(run.manifest_path)
+
+    @app.get("/runs/{run_id}/log/download")
+    def download_log(run_id: int) -> FileResponse:
+        run = _run_or_404(store, run_id)
+        if not run.log_file:
+            raise HTTPException(status_code=404, detail="Log not recorded")
+        return _file_response(run.log_file)
+
     @app.get("/api/jobs")
     def api_jobs() -> dict[str, Any]:
         return {"jobs": [_job_to_dict(job) for job in jobs]}
@@ -190,3 +212,10 @@ def _read_log(log_file: str | None) -> str:
         return ""
     text = path.read_text(encoding="utf-8", errors="replace")
     return text[-20000:]
+
+
+def _file_response(path_value: str) -> FileResponse:
+    path = Path(path_value)
+    if not path.exists() or not path.is_file():
+        raise HTTPException(status_code=404, detail=f"File not found: {path}")
+    return FileResponse(path=path, filename=path.name)
