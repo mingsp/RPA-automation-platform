@@ -90,3 +90,13 @@ def test_api_run_creates_queued_run_and_invokes_runner(tmp_path):
     assert payload["run_id"] == 1
     assert runner.calls == [("finance-weekly-export", 1)]
 
+
+def test_runs_page_lists_run_history(tmp_path):
+    client, _runner = make_client(tmp_path)
+    client.post("/api/jobs/finance-weekly-export/run")
+
+    response = client.get("/runs")
+
+    assert response.status_code == 200
+    assert "finance-weekly-export" in response.text
+    assert "#1" in response.text

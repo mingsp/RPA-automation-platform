@@ -1,0 +1,36 @@
+{% extends "layout.html" %}
+{% block title %}运行记录 - SpanAI Automation{% endblock %}
+{% block content %}
+<section class="section-head">
+  <div>
+    <h1>运行记录</h1>
+    <p>{{ runs|length }} 条记录</p>
+  </div>
+</section>
+
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>脚本</th>
+      <th>状态</th>
+      <th>开始</th>
+      <th>结束</th>
+      <th>返回码</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for run in runs %}
+    <tr>
+      <td><a href="/runs/{{ run.id }}">#{{ run.id }}</a></td>
+      <td>{{ run.job_id }}</td>
+      <td><span class="status {{ run.status }}">{{ run.status }}</span></td>
+      <td>{{ run.started_at or run.created_at }}</td>
+      <td>{{ run.finished_at or "" }}</td>
+      <td>{{ run.return_code if run.return_code is not none else "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
+

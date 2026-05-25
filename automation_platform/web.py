@@ -75,6 +75,14 @@ def create_app(settings: Settings | None = None, runner: Any | None = None) -> F
             {"job": job, "runs": store.list_runs_for_job(job.id)},
         )
 
+    @app.get("/runs", response_class=HTMLResponse)
+    def runs_page(request: Request) -> HTMLResponse:
+        return templates.TemplateResponse(
+            request,
+            "runs.html",
+            {"runs": store.list_runs()},
+        )
+
     @app.post("/jobs/{job_id}/run")
     def run_job_from_page(job_id: str, background_tasks: BackgroundTasks) -> RedirectResponse:
         run = _queue_run(jobs_by_id, store, runner, background_tasks, job_id)
