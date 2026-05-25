@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from .environment import check_cdp_endpoint
 from .registry import AutomationJob, load_registry
 from .runner import JobRunner
 from .scheduler import configure_scheduler
@@ -81,6 +82,15 @@ def create_app(settings: Settings | None = None, runner: Any | None = None) -> F
             request,
             "runs.html",
             {"runs": store.list_runs()},
+        )
+
+    @app.get("/environment", response_class=HTMLResponse)
+    def environment_page(request: Request) -> HTMLResponse:
+        browser_environment = check_cdp_endpoint(settings.cdp_endpoint)
+        return templates.TemplateResponse(
+            request,
+            "environment.html",
+            {"browser_environment": browser_environment},
         )
 
     @app.post("/jobs/{job_id}/run")

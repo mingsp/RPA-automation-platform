@@ -1,0 +1,41 @@
+{% extends "layout.html" %}
+{% block title %}环境 - SpanAI Automation{% endblock %}
+{% block content %}
+<section class="section-head">
+  <div>
+    <h1>环境</h1>
+    <p>浏览器与本机执行环境</p>
+  </div>
+</section>
+
+<dl class="detail-grid">
+  <div>
+    <dt>CDP Endpoint</dt>
+    <dd>{{ browser_environment.endpoint }}</dd>
+  </div>
+  <div>
+    <dt>状态</dt>
+    <dd>
+      {% if browser_environment.available %}
+      <span class="status success">available</span>
+      {% else %}
+      <span class="status failed">unavailable</span>
+      {% endif %}
+    </dd>
+  </div>
+  <div>
+    <dt>浏览器</dt>
+    <dd>{{ browser_environment.browser or "" }}</dd>
+  </div>
+  <div>
+    <dt>WebSocket</dt>
+    <dd>{{ browser_environment.websocket_url or "" }}</dd>
+  </div>
+</dl>
+
+{% if browser_environment.error %}
+<h2>错误</h2>
+<pre class="log error-log">{{ browser_environment.error }}</pre>
+{% endif %}
+{% endblock %}
+

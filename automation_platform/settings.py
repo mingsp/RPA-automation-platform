@@ -20,6 +20,7 @@ def default_data_dir() -> Path:
 class Settings:
     script_repo: Path = field(default_factory=default_script_repo)
     data_dir: Path = field(default_factory=default_data_dir)
+    cdp_endpoint: str = "http://127.0.0.1:9224"
     conda_executable: str = "conda"
     start_scheduler: bool = False
     timezone: str = "Asia/Shanghai"
@@ -37,6 +38,7 @@ class Settings:
         return cls(
             script_repo=Path(os.environ.get("SPANAI_SCRIPT_REPO", str(default_script_repo()))),
             data_dir=Path(os.environ.get("SPANAI_PLATFORM_DATA_DIR", str(default_data_dir()))),
+            cdp_endpoint=os.environ.get("SPANAI_CDP_ENDPOINT", "http://127.0.0.1:9224"),
             conda_executable=os.environ.get("SPANAI_CONDA_EXE", "conda"),
             start_scheduler=os.environ.get("SPANAI_START_SCHEDULER", "0") in {"1", "true", "True"},
             timezone=os.environ.get("SPANAI_TIMEZONE", "Asia/Shanghai"),

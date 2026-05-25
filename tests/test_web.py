@@ -102,6 +102,29 @@ def test_runs_page_lists_run_history(tmp_path):
     assert "#1" in response.text
 
 
+def test_environment_page_shows_cdp_status(tmp_path, monkeypatch):
+    client, _runner = make_client(tmp_path)
+
+    def fake_check(_endpoint):
+        from automation_platform.environment import BrowserEnvironment
+
+        return BrowserEnvironment(
+            endpoint="http://127.0.0.1:9224",
+            available=True,
+            browser="Chrome/148.0.7778.179",
+            websocket_url="ws://127.0.0.1:9224/devtools/browser/id",
+            error=None,
+        )
+
+    monkeypatch.setattr("automation_platform.web.check_cdp_endpoint", fake_check)
+
+    response = client.get("/environment")
+
+    assert response.status_code == 200
+    assert "Chrome/148.0.7778.179" in response.text
+    assert "http://127.0.0.1:9224" in response.text
+
+
 def test_run_detail_links_to_log_manifest_and_artifact_downloads(tmp_path):
     client, _runner = make_client(tmp_path)
     store = client.app.state.store
