@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+Jinja2
+PyYAML
+APScheduler
+pytest
+httpx
+

@@ -1,0 +1,50 @@
+{% extends "layout.html" %}
+{% block title %}脚本 - SpanAI Automation{% endblock %}
+{% block content %}
+<section class="section-head">
+  <div>
+    <h1>脚本</h1>
+    <p>{{ jobs|length }} 个任务</p>
+  </div>
+</section>
+
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>名称</th>
+      <th>分类</th>
+      <th>负责人</th>
+      <th>定时</th>
+      <th>最近状态</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for job in jobs %}
+    {% set latest = latest_runs[job.id] %}
+    <tr>
+      <td>
+        <a class="strong-link" href="/jobs/{{ job.id }}">{{ job.name }}</a>
+        <div class="muted">{{ job.id }}</div>
+      </td>
+      <td>{{ job.category }}</td>
+      <td>{{ job.owner }}</td>
+      <td>{{ job.schedule.type }}{% if job.schedule.day_of_week %} / {{ job.schedule.day_of_week }} {{ job.schedule.time }}{% endif %}</td>
+      <td>
+        {% if latest %}
+        <a class="status {{ latest.status }}" href="/runs/{{ latest.id }}">{{ latest.status }}</a>
+        {% else %}
+        <span class="muted">无记录</span>
+        {% endif %}
+      </td>
+      <td class="actions">
+        <form method="post" action="/jobs/{{ job.id }}/run">
+          <button type="submit" {% if not job.enabled %}disabled{% endif %}>运行</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
+

@@ -1,0 +1,47 @@
+{% extends "layout.html" %}
+{% block title %}{{ job.name }} - SpanAI Automation{% endblock %}
+{% block content %}
+<section class="section-head">
+  <div>
+    <h1>{{ job.name }}</h1>
+    <p>{{ job.id }}</p>
+  </div>
+  <form method="post" action="/jobs/{{ job.id }}/run">
+    <button type="submit" {% if not job.enabled %}disabled{% endif %}>运行</button>
+  </form>
+</section>
+
+<dl class="detail-grid">
+  <div><dt>分类</dt><dd>{{ job.category }}</dd></div>
+  <div><dt>负责人</dt><dd>{{ job.owner }}</dd></div>
+  <div><dt>运行环境</dt><dd>{{ job.runtime.type }}{% if job.runtime.env %} / {{ job.runtime.env }}{% endif %}</dd></div>
+  <div><dt>工作目录</dt><dd>{{ job.working_directory }}</dd></div>
+  <div><dt>命令</dt><dd><code>{{ " ".join(job.command) }}</code></dd></div>
+  <div><dt>产物目录</dt><dd>{{ job.outputs.artifact_root }}</dd></div>
+</dl>
+
+<h2>运行记录</h2>
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>状态</th>
+      <th>开始</th>
+      <th>结束</th>
+      <th>返回码</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for run in runs %}
+    <tr>
+      <td><a href="/runs/{{ run.id }}">#{{ run.id }}</a></td>
+      <td><span class="status {{ run.status }}">{{ run.status }}</span></td>
+      <td>{{ run.started_at or run.created_at }}</td>
+      <td>{{ run.finished_at or "" }}</td>
+      <td>{{ run.return_code if run.return_code is not none else "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
+
