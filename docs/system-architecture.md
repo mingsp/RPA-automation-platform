@@ -6,6 +6,8 @@ Build a local-first automation operations platform for SpanAI scripts. The platf
 
 The first production workflow is `finance-weekly-export`. The same platform must later host finance, realtime, T-1, and other non-Playwright automation jobs.
 
+Detailed enterprise requirements and phased rollout are tracked in `docs/enterprise-platform-blueprint.md`.
+
 ## Repository Boundaries
 
 - `automation-platform`: owns the web UI, scheduler, run history, logs, artifacts, environment checks, and execution orchestration.
@@ -36,10 +38,24 @@ flowchart LR
 1. Register a script in `playwright-automations/registry/*.yaml`.
 2. Platform loads metadata: name, category, owner, runtime, command, schedule, retry, and artifact root.
 3. User clicks run, or scheduler triggers the job.
-4. Runner starts the job with the declared runtime.
-5. Script writes a manifest containing status, week range, platform-level results, raw files, final files, and error details.
-6. Platform records status, return code, manifest path, artifacts, and logs.
-7. UI exposes run detail, log download, manifest download, and artifact download.
+4. Queue accepts the run if worker capacity and resource locks allow it.
+5. Runner starts the job with the declared runtime.
+6. Script writes a manifest containing status, week range, platform-level results, raw files, final files, validation summaries, and error details.
+7. Platform records status, phase, return code, manifest path, artifacts, and logs.
+8. UI exposes run detail, log download, manifest download, artifact download, and retry/cancel actions.
+
+## Parallel Execution
+
+The platform must support multiple scripts running on one machine. Parallelism should be explicit and controlled:
+
+- `SPANAI_MAX_PARALLEL_RUNS` controls total worker slots.
+- Each job declares resource locks such as browser profile, platform account, output directory, or exclusive system resource.
+- The queue runs jobs in parallel only when their locks do not conflict.
+- UI shows worker usage, queued jobs, and blocked jobs.
+
+## Async Download Principle
+
+Browser export and file retrieval are separate phases. Scripts should click export, capture task IDs or export-record API URLs, move on, and poll for completion later. Waiting for a browser download event is acceptable only as a short final retrieval step, not as the whole job's control flow.
 
 ## Script Migration Levels
 

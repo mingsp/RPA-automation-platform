@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from .dispatcher import RunDispatcher
 from .environment import check_cdp_endpoint
 from .registry import AutomationJob, load_registry
 from .runner import JobRunner
@@ -20,7 +22,7 @@ TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
-def create_app(settings: Settings | None = None, runner: Any | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, runner: Any | None = None, dispatcher: Any | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     jobs = load_registry(settings.script_repo)
@@ -32,8 +34,21 @@ def create_app(settings: Settings | None = None, runner: Any | None = None) -> F
         log_dir=settings.log_dir,
         conda_executable=settings.conda_executable,
     )
+    dispatcher = dispatcher or RunDispatcher(store=store, runner=runner, max_workers=settings.max_parallel_runs)
+    scheduler = configure_scheduler(jobs, dispatcher, settings.timezone) if settings.start_scheduler else None
 
-    app = FastAPI(title="SpanAI Automation Platform")
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        if scheduler:
+            scheduler.start()
+        try:
+            yield
+        finally:
+            if scheduler:
+                scheduler.shutdown(wait=False)
+            dispatcher.shutdown()
+
+    app = FastAPI(title="SpanAI Automation Platform", lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     templates = Jinja2Templates(directory=TEMPLATE_DIR)
     app.state.settings = settings
@@ -41,15 +56,10 @@ def create_app(settings: Settings | None = None, runner: Any | None = None) -> F
     app.state.jobs_by_id = jobs_by_id
     app.state.store = store
     app.state.runner = runner
+    app.state.dispatcher = dispatcher
 
-    if settings.start_scheduler:
-        scheduler = configure_scheduler(jobs, runner, settings.timezone)
-        scheduler.start()
+    if scheduler:
         app.state.scheduler = scheduler
-
-        @app.on_event("shutdown")
-        def _shutdown_scheduler() -> None:
-            scheduler.shutdown(wait=False)
 
     @app.get("/", include_in_schema=False)
     def index() -> RedirectResponse:
@@ -67,6 +77,7 @@ def create_app(settings: Settings | None = None, runner: Any | None = None) -> F
             "success_runs": sum(1 for run in runs if run.status == "success"),
             "failed_runs": sum(1 for run in runs if run.status == "failed"),
             "running_runs": sum(1 for run in runs if run.status in {"queued", "running"}),
+            "max_parallel_runs": settings.max_parallel_runs,
         }
         latest_runs = runs[:8]
         return templates.TemplateResponse(
@@ -119,8 +130,8 @@ def create_app(settings: Settings | None = None, runner: Any | None = None) -> F
         )
 
     @app.post("/jobs/{job_id}/run")
-    def run_job_from_page(job_id: str, background_tasks: BackgroundTasks) -> RedirectResponse:
-        run = _queue_run(jobs_by_id, store, runner, background_tasks, job_id)
+    def run_job_from_page(job_id: str) -> RedirectResponse:
+        run = _queue_run(jobs_by_id, dispatcher, job_id)
         return RedirectResponse(url=f"/runs/{run.id}", status_code=303)
 
     @app.get("/runs/{run_id}", response_class=HTMLResponse)
@@ -160,8 +171,8 @@ def create_app(settings: Settings | None = None, runner: Any | None = None) -> F
         return {"jobs": [_job_to_dict(job) for job in jobs]}
 
     @app.post("/api/jobs/{job_id}/run")
-    def api_run_job(job_id: str, background_tasks: BackgroundTasks) -> dict[str, Any]:
-        run = _queue_run(jobs_by_id, store, runner, background_tasks, job_id)
+    def api_run_job(job_id: str) -> dict[str, Any]:
+        run = _queue_run(jobs_by_id, dispatcher, job_id)
         return {"run_id": run.id, "job_id": run.job_id, "status": run.status}
 
     @app.get("/api/runs")
@@ -177,17 +188,13 @@ def create_app(settings: Settings | None = None, runner: Any | None = None) -> F
 
 def _queue_run(
     jobs_by_id: dict[str, AutomationJob],
-    store: RunStore,
-    runner: Any,
-    background_tasks: BackgroundTasks,
+    dispatcher: Any,
     job_id: str,
 ) -> RunRecord:
     job = _job_or_404(jobs_by_id, job_id)
     if not job.enabled:
         raise HTTPException(status_code=400, detail=f"Job is disabled: {job_id}")
-    run = store.create_run(job.id)
-    background_tasks.add_task(runner.run_job, job, run.id)
-    return run
+    return dispatcher.queue(job)
 
 
 def _job_or_404(jobs_by_id: dict[str, AutomationJob], job_id: str) -> AutomationJob:

@@ -24,6 +24,7 @@ class Settings:
     conda_executable: str = "conda"
     start_scheduler: bool = False
     timezone: str = "Asia/Shanghai"
+    max_parallel_runs: int = 2
 
     @property
     def database_path(self) -> Path:
@@ -42,4 +43,5 @@ class Settings:
             conda_executable=os.environ.get("SPANAI_CONDA_EXE", "conda"),
             start_scheduler=os.environ.get("SPANAI_START_SCHEDULER", "0") in {"1", "true", "True"},
             timezone=os.environ.get("SPANAI_TIMEZONE", "Asia/Shanghai"),
+            max_parallel_runs=int(os.environ.get("SPANAI_MAX_PARALLEL_RUNS", "2")),
         )

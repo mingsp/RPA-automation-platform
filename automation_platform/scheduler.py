@@ -16,7 +16,7 @@ DAY_OF_WEEK = {
 }
 
 
-def configure_scheduler(jobs: Iterable[AutomationJob], runner, timezone: str):
+def configure_scheduler(jobs: Iterable[AutomationJob], dispatcher, timezone: str):
     from apscheduler.schedulers.background import BackgroundScheduler
 
     scheduler = BackgroundScheduler(timezone=timezone)
@@ -28,7 +28,7 @@ def configure_scheduler(jobs: Iterable[AutomationJob], runner, timezone: str):
         if not day_of_week:
             continue
         scheduler.add_job(
-            runner.run_job,
+            dispatcher.queue,
             trigger="cron",
             day_of_week=day_of_week,
             hour=hour,
@@ -43,4 +43,3 @@ def configure_scheduler(jobs: Iterable[AutomationJob], runner, timezone: str):
 def _parse_time(value: str) -> tuple[int, int]:
     hour_text, minute_text = value.split(":", 1)
     return int(hour_text), int(minute_text)
-

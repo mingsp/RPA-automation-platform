@@ -4,7 +4,11 @@ Local-first automation management platform for SpanAI business scripts.
 
 The first managed job is `finance-weekly-export` from the sibling repository `playwright-automations`.
 
-See `docs/system-architecture.md` for the platform architecture and rollout plan.
+Core platform docs:
+
+- `DESIGN.md`: enterprise UI and product design source of truth.
+- `docs/system-architecture.md`: current architecture overview.
+- `docs/enterprise-platform-blueprint.md`: target enterprise architecture, parallel execution, and async export roadmap.
 
 ## Local Layout
 
@@ -52,6 +56,7 @@ http://127.0.0.1:8000/jobs
 - `SPANAI_SCRIPT_REPO`: path to `playwright-automations`. Defaults to the sibling repo.
 - `SPANAI_PLATFORM_DATA_DIR`: platform SQLite and log directory. Defaults to `automation-platform\data`.
 - `SPANAI_CONDA_EXE`: conda executable. Defaults to `conda`.
+- `SPANAI_MAX_PARALLEL_RUNS`: max local worker slots for running jobs in parallel. Defaults to `2`.
 - `SPANAI_START_SCHEDULER`: set to `1` to enable scheduler startup. It is disabled by default while finance scripts are still being verified manually.
 - `SPANAI_TIMEZONE`: defaults to `Asia/Shanghai`.
 

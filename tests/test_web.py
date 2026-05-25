@@ -1,4 +1,5 @@
 from pathlib import Path
+from threading import Event
 
 from fastapi.testclient import TestClient
 
@@ -39,9 +40,14 @@ retry:
 class FakeRunner:
     def __init__(self) -> None:
         self.calls: list[tuple[str, int]] = []
+        self.called = Event()
 
     def run_job(self, job, run_id=None):
         self.calls.append((job.id, run_id))
+        self.called.set()
+
+    def wait_for_call(self) -> None:
+        assert self.called.wait(timeout=3)
 
 
 def make_client(tmp_path):
@@ -99,6 +105,7 @@ def test_api_run_creates_queued_run_and_invokes_runner(tmp_path):
     assert payload["job_id"] == "finance-weekly-export"
     assert payload["status"] == "queued"
     assert payload["run_id"] == 1
+    runner.wait_for_call()
     assert runner.calls == [("finance-weekly-export", 1)]
 
 
