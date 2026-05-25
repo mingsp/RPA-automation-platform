@@ -46,8 +46,16 @@ Start the local web app:
 Open:
 
 ```text
-http://127.0.0.1:8000/jobs
+http://127.0.0.1:8000/dashboard
 ```
+
+## Platform Surfaces
+
+- `/dashboard`: operations overview for job count, queue depth, worker pool, resource locks, recent runs, and recent artifacts.
+- `/jobs`: reusable job catalog. New finance, realtime, T-1, or non-Playwright automations appear here after adding a registry YAML file.
+- `/runs`: execution history with status, return code, timestamps, logs, manifest, and artifacts.
+- `/artifacts`: artifact center for generated files. DingTalk delivery will attach to this layer later.
+- `/environment`: local machine checks such as Chrome CDP availability.
 
 ## Environment Variables
 
@@ -85,6 +93,8 @@ The finance script exports the previous Monday-to-Sunday date range for Taobao F
 ```text
 ${SPANAI_FINANCE_OUTPUT_DIR}
 ```
+
+The finance job declares resource locks for the shared Chrome profile, the three platform accounts, and the finance output directory. Other jobs can run in parallel on the same computer when their locks do not conflict.
 
 ## Tests
 

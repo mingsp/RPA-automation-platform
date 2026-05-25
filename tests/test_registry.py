@@ -33,6 +33,9 @@ command:
   - scripts/run_weekly_finance_exports.py
 outputs:
   artifact_root: packages/finance-processing/outputs
+resources:
+  - chrome-profile:default
+  - account:taobao
 retry:
   max_attempts: 1
   retry_interval_seconds: 300
@@ -53,6 +56,7 @@ retry:
     assert job.resolved_working_directory == tmp_path / "packages" / "finance-processing"
     assert job.command == ("python", "scripts/run_weekly_finance_exports.py")
     assert job.outputs.artifact_root == Path("packages/finance-processing/outputs")
+    assert job.resources == ("chrome-profile:default", "account:taobao")
 
 
 def test_load_registry_keeps_disabled_jobs_visible(tmp_path):
@@ -73,7 +77,7 @@ command:
   - python
   - fake.py
 outputs:
-  artifact_root: C:\\tmp\\artifacts
+  artifact_root: outputs/disabled
 retry:
   max_attempts: 1
   retry_interval_seconds: 60

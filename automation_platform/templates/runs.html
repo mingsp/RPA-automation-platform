@@ -4,10 +4,11 @@
 <section class="section-head">
   <div>
     <h1>运行记录</h1>
-    <p>{{ runs|length }} 条记录</p>
+    <p>{{ runs|length }} 条记录。失败、重跑、日志与产物都从这里追溯。</p>
   </div>
 </section>
 
+<div class="table-wrap">
 <table class="data-table">
   <thead>
     <tr>
@@ -23,7 +24,10 @@
     {% for run in runs %}
     <tr>
       <td><a href="/runs/{{ run.id }}">#{{ run.id }}</a></td>
-      <td>{{ run.job_id }}</td>
+      <td>
+        {{ jobs_by_id[run.job_id].name if run.job_id in jobs_by_id else run.job_id }}
+        <div class="muted">{{ run.job_id }}</div>
+      </td>
       <td><span class="status {{ run.status }}">{{ run.status }}</span></td>
       <td>{{ run.started_at or run.created_at }}</td>
       <td>{{ run.finished_at or "" }}</td>
@@ -32,5 +36,5 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% endblock %}
-

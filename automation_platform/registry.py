@@ -50,6 +50,7 @@ class AutomationJob:
     retry: RetryConfig
     source_file: Path
     script_repo: Path
+    resources: tuple[str, ...] = ()
 
     @property
     def resolved_working_directory(self) -> Path:
@@ -126,6 +127,7 @@ def _load_job_file(path: Path, script_repo: Path) -> AutomationJob:
         ),
         source_file=path,
         script_repo=script_repo,
+        resources=_string_tuple(payload.get("resources", []), path.name, "resources"),
     )
 
 
@@ -141,3 +143,10 @@ def _optional_str(value: Any) -> str | None:
         return None
     return str(value)
 
+
+def _string_tuple(value: Any, file_name: str, field_name: str) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise RegistryError(f"{file_name} {field_name} must be a list of strings")
+    return tuple(item for item in value if item.strip())

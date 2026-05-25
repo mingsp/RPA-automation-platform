@@ -23,6 +23,19 @@ class RunRecord:
     error: str | None = None
 
 
+@dataclass(frozen=True)
+class ArtifactRecord:
+    run_id: int
+    job_id: str
+    status: str
+    created_at: str
+    finished_at: str | None
+    artifact_index: int
+    path: str
+    name: str
+    size_bytes: int | None
+
+
 class RunStore:
     def __init__(self, database_path: Path) -> None:
         self.database_path = database_path
@@ -119,6 +132,26 @@ class RunStore:
             raise KeyError(f"Run not found: {run_id}")
         return _record_from_row(row)
 
+    def list_artifacts(self, limit: int = 100) -> list[ArtifactRecord]:
+        artifacts: list[ArtifactRecord] = []
+        for run in self.list_runs(limit=limit):
+            for index, artifact in enumerate(run.artifacts or []):
+                path = Path(artifact)
+                artifacts.append(
+                    ArtifactRecord(
+                        run_id=run.id,
+                        job_id=run.job_id,
+                        status=run.status,
+                        created_at=run.created_at,
+                        finished_at=run.finished_at,
+                        artifact_index=index,
+                        path=artifact,
+                        name=path.name,
+                        size_bytes=path.stat().st_size if path.exists() and path.is_file() else None,
+                    )
+                )
+        return artifacts[:limit]
+
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path)
         connection.row_factory = sqlite3.Row
@@ -143,4 +176,3 @@ def _record_from_row(row: sqlite3.Row) -> RunRecord:
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
-

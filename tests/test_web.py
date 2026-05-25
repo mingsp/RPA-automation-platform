@@ -29,6 +29,11 @@ command:
   - fake.py
 outputs:
   artifact_root: outputs/finance
+resources:
+  - chrome-profile:default
+  - account:taobao
+  - account:jd
+  - account:douyin
 retry:
   max_attempts: 1
   retry_interval_seconds: 300
@@ -71,6 +76,9 @@ def test_jobs_page_lists_registered_finance_job(tmp_path):
     assert response.status_code == 200
     assert "财务周数据导出" in response.text
     assert "finance-weekly-export" in response.text
+    assert "运行时" in response.text
+    assert "资源锁" in response.text
+    assert "chrome-profile:default" in response.text
 
 
 def test_dashboard_page_shows_platform_summary(tmp_path):
@@ -79,8 +87,12 @@ def test_dashboard_page_shows_platform_summary(tmp_path):
     response = client.get("/dashboard")
 
     assert response.status_code == 200
-    assert "控制台" in response.text
+    assert "自动化运营中枢" in response.text
     assert "脚本总数" in response.text
+    assert "任务队列" in response.text
+    assert "Worker 池" in response.text
+    assert "资源锁" in response.text
+    assert "产物中心" in response.text
     assert "finance" in response.text
 
 
@@ -118,6 +130,26 @@ def test_runs_page_lists_run_history(tmp_path):
     assert response.status_code == 200
     assert "finance-weekly-export" in response.text
     assert "#1" in response.text
+
+
+def test_artifacts_page_lists_files_generated_by_runs(tmp_path):
+    client, _runner = make_client(tmp_path)
+    store = client.app.state.store
+    run = store.create_run("finance-weekly-export")
+    artifact = tmp_path / "finance" / "taobao.xlsx"
+    artifact.parent.mkdir()
+    artifact.write_bytes(b"fake excel bytes")
+    manifest = artifact.parent / "manifest.json"
+    manifest.write_text('{"status": "success"}', encoding="utf-8")
+    store.finish_run(run.id, status="success", return_code=0, manifest_path=manifest, artifacts=[str(artifact)])
+
+    response = client.get("/artifacts")
+
+    assert response.status_code == 200
+    assert "产物中心" in response.text
+    assert "taobao.xlsx" in response.text
+    assert "财务周数据导出" in response.text
+    assert f"/runs/{run.id}/artifacts/0/download" in response.text
 
 
 def test_environment_page_shows_cdp_status(tmp_path, monkeypatch):

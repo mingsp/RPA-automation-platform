@@ -7,17 +7,35 @@
   <link rel="stylesheet" href="{{ url_for('static', path='/app.css') }}">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="/dashboard">SpanAI Automation</a>
-    <nav>
-      <a href="/dashboard">控制台</a>
-      <a href="/jobs">脚本</a>
-      <a href="/runs">运行记录</a>
-      <a href="/environment">环境</a>
-    </nav>
-  </header>
-  <main class="shell">
-    {% block content %}{% endblock %}
-  </main>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="主导航">
+      <a class="brand" href="/dashboard">
+        <span class="brand-mark">SA</span>
+        <span>
+          <strong>SpanAI</strong>
+          <small>Automation Platform</small>
+        </span>
+      </a>
+      <nav class="nav-stack">
+        <a href="/dashboard">控制台</a>
+        <a href="/jobs">脚本目录</a>
+        <a href="/runs">运行记录</a>
+        <a href="/artifacts">产物中心</a>
+        <a href="/environment">环境检查</a>
+      </nav>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">Local-first control plane</span>
+          <strong>自动化运营平台</strong>
+        </div>
+        <a class="topbar-link" href="/jobs">注册新脚本</a>
+      </header>
+      <main class="shell">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
 </body>
 </html>

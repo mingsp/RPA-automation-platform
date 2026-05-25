@@ -36,7 +36,7 @@ flowchart LR
 ## Job Lifecycle
 
 1. Register a script in `playwright-automations/registry/*.yaml`.
-2. Platform loads metadata: name, category, owner, runtime, command, schedule, retry, and artifact root.
+2. Platform loads metadata: name, category, owner, runtime, command, schedule, retry, artifact root, and resource locks.
 3. User clicks run, or scheduler triggers the job.
 4. Queue accepts the run if worker capacity and resource locks allow it.
 5. Runner starts the job with the declared runtime.
@@ -51,7 +51,7 @@ The platform must support multiple scripts running on one machine. Parallelism s
 - `SPANAI_MAX_PARALLEL_RUNS` controls total worker slots.
 - Each job declares resource locks such as browser profile, platform account, output directory, or exclusive system resource.
 - The queue runs jobs in parallel only when their locks do not conflict.
-- UI shows worker usage, queued jobs, and blocked jobs.
+- UI shows worker usage, queued jobs, resource locks, and artifacts.
 
 ## Async Download Principle
 

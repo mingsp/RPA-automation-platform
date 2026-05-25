@@ -3,8 +3,8 @@
 {% block content %}
 <section class="section-head">
   <div>
-    <h1>控制台</h1>
-    <p>脚本运行状态总览</p>
+    <h1>自动化运营中枢</h1>
+    <p>统一管理脚本、任务队列、Worker 池、资源锁、运行记录和产物中心。财务周数据导出是当前第一个生产能力。</p>
   </div>
 </section>
 
@@ -30,14 +30,29 @@
     <dd>{{ stats.running_runs }}</dd>
   </div>
   <div>
-    <dt>并发槽位</dt>
+    <dt>任务队列</dt>
+    <dd>{{ stats.queued_runs }}</dd>
+  </div>
+  <div>
+    <dt>Worker 池</dt>
     <dd>{{ stats.max_parallel_runs }}</dd>
+  </div>
+  <div>
+    <dt>资源锁</dt>
+    <dd>{{ stats.resource_lock_count }}</dd>
+  </div>
+  <div>
+    <dt>产物中心</dt>
+    <dd>{{ stats.artifact_count }}</dd>
   </div>
 </section>
 
-<section class="split-grid">
-  <div>
-    <h2>分类</h2>
+<section class="ops-grid">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>业务域</h2>
+      <span class="muted">按脚本分类扩展</span>
+    </div>
     <table class="data-table">
       <thead>
         <tr>
@@ -55,8 +70,28 @@
       </tbody>
     </table>
   </div>
-  <div>
-    <h2>最近运行</h2>
+  <div class="panel">
+    <div class="panel-head">
+      <h2>资源锁</h2>
+      <span class="muted">避免账号、Chrome profile、目录冲突</span>
+    </div>
+    <div class="lock-list">
+      {% for resource in resource_names %}
+      <span>{{ resource }}</span>
+      {% endfor %}
+      {% if not resource_names %}
+      <span class="muted">暂无资源锁</span>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="ops-grid wide">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>最近运行</h2>
+      <a href="/runs">全部记录</a>
+    </div>
     <table class="data-table">
       <thead>
         <tr>
@@ -78,6 +113,35 @@
         {% if not latest_runs %}
         <tr>
           <td colspan="4"><span class="muted">暂无运行记录</span></td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <h2>最新产物</h2>
+      <a href="/artifacts">进入产物中心</a>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>文件</th>
+          <th>脚本</th>
+          <th>状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for artifact in latest_artifacts %}
+        <tr>
+          <td><a href="/runs/{{ artifact.run_id }}/artifacts/{{ artifact.artifact_index }}/download">{{ artifact.name }}</a></td>
+          <td>{{ jobs_by_id[artifact.job_id].name if artifact.job_id in jobs_by_id else artifact.job_id }}</td>
+          <td><span class="status {{ artifact.status }}">{{ artifact.status }}</span></td>
+        </tr>
+        {% endfor %}
+        {% if not latest_artifacts %}
+        <tr>
+          <td colspan="3"><span class="muted">暂无产物</span></td>
         </tr>
         {% endif %}
       </tbody>

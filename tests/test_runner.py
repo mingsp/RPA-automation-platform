@@ -27,6 +27,7 @@ def make_job(script_repo: Path, command: tuple[str, ...]) -> AutomationJob:
         retry=RetryConfig(max_attempts=1, retry_interval_seconds=60),
         source_file=script_repo / "registry" / "fake.yaml",
         script_repo=script_repo,
+        resources=(),
     )
 
 
@@ -105,6 +106,7 @@ def test_conda_command_is_compatible_with_installed_conda_48(tmp_path):
         retry=RetryConfig(max_attempts=1, retry_interval_seconds=60),
         source_file=script_repo / "registry" / "fake.yaml",
         script_repo=script_repo,
+        resources=("chrome-profile:default",),
     )
 
     command = runner._build_command(job)

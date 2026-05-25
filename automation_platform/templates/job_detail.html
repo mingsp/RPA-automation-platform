@@ -18,9 +18,11 @@
   <div><dt>工作目录</dt><dd>{{ job.working_directory }}</dd></div>
   <div><dt>命令</dt><dd><code>{{ " ".join(job.command) }}</code></dd></div>
   <div><dt>产物目录</dt><dd>{{ job.outputs.artifact_root }}</dd></div>
+  <div><dt>资源锁</dt><dd>{% for resource in job.resources %}<span class="status">{{ resource }}</span> {% endfor %}{% if not job.resources %}<span class="muted">无</span>{% endif %}</dd></div>
 </dl>
 
 <h2>运行记录</h2>
+<div class="table-wrap">
 <table class="data-table">
   <thead>
     <tr>
@@ -43,5 +45,5 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% endblock %}
-

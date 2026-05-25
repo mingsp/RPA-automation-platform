@@ -68,16 +68,21 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
     @app.get("/dashboard", response_class=HTMLResponse)
     def dashboard_page(request: Request) -> HTMLResponse:
         runs = store.list_runs()
+        artifacts = store.list_artifacts()
         category_counts: dict[str, int] = {}
         for job in jobs:
             category_counts[job.category] = category_counts.get(job.category, 0) + 1
+        resource_names = sorted({resource for job in jobs for resource in job.resources})
         stats = {
             "jobs": len(jobs),
             "enabled_jobs": sum(1 for job in jobs if job.enabled),
             "success_runs": sum(1 for run in runs if run.status == "success"),
             "failed_runs": sum(1 for run in runs if run.status == "failed"),
             "running_runs": sum(1 for run in runs if run.status in {"queued", "running"}),
+            "queued_runs": sum(1 for run in runs if run.status == "queued"),
             "max_parallel_runs": settings.max_parallel_runs,
+            "artifact_count": len(artifacts),
+            "resource_lock_count": len(resource_names),
         }
         latest_runs = runs[:8]
         return templates.TemplateResponse(
@@ -87,7 +92,9 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
                 "stats": stats,
                 "category_counts": category_counts,
                 "latest_runs": latest_runs,
+                "latest_artifacts": artifacts[:5],
                 "jobs_by_id": jobs_by_id,
+                "resource_names": resource_names,
             },
         )
 
@@ -117,7 +124,15 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
         return templates.TemplateResponse(
             request,
             "runs.html",
-            {"runs": store.list_runs()},
+            {"runs": store.list_runs(), "jobs_by_id": jobs_by_id},
+        )
+
+    @app.get("/artifacts", response_class=HTMLResponse)
+    def artifacts_page(request: Request) -> HTMLResponse:
+        return templates.TemplateResponse(
+            request,
+            "artifacts.html",
+            {"artifacts": store.list_artifacts(), "jobs_by_id": jobs_by_id},
         )
 
     @app.get("/environment", response_class=HTMLResponse)
@@ -227,6 +242,7 @@ def _job_to_dict(job: AutomationJob) -> dict[str, Any]:
         "working_directory": str(job.working_directory),
         "command": list(job.command),
         "artifact_root": str(job.outputs.artifact_root),
+        "resources": list(job.resources),
     }
 
 

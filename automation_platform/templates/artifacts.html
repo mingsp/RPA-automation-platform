@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+{% block title %}产物中心 - SpanAI Automation{% endblock %}
+{% block content %}
+<section class="section-head">
+  <div>
+    <h1>产物中心</h1>
+    <p>集中查看每次运行生成的文件、Manifest 和下载入口；后续钉钉推送会从这里接入。</p>
+  </div>
+</section>
+
+<div class="table-wrap">
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>文件</th>
+      <th>脚本</th>
+      <th>运行</th>
+      <th>状态</th>
+      <th>大小</th>
+      <th>完成时间</th>
+      <th>路径</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for artifact in artifacts %}
+    <tr>
+      <td><a class="strong-link" href="/runs/{{ artifact.run_id }}/artifacts/{{ artifact.artifact_index }}/download">{{ artifact.name }}</a></td>
+      <td>{{ jobs_by_id[artifact.job_id].name if artifact.job_id in jobs_by_id else artifact.job_id }}</td>
+      <td><a href="/runs/{{ artifact.run_id }}">#{{ artifact.run_id }}</a></td>
+      <td><span class="status {{ artifact.status }}">{{ artifact.status }}</span></td>
+      <td>{{ artifact.size_bytes if artifact.size_bytes is not none else "" }}</td>
+      <td>{{ artifact.finished_at or artifact.created_at }}</td>
+      <td><code>{{ artifact.path }}</code></td>
+    </tr>
+    {% endfor %}
+    {% if not artifacts %}
+    <tr>
+      <td colspan="7"><span class="muted">暂无产物</span></td>
+    </tr>
+    {% endif %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

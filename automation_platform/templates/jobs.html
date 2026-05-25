@@ -3,18 +3,22 @@
 {% block content %}
 <section class="section-head">
   <div>
-    <h1>脚本</h1>
-    <p>{{ jobs|length }} 个任务</p>
+    <h1>脚本目录</h1>
+    <p>{{ jobs|length }} 个任务。后续迁移新业务时只需要新增注册文件，页面结构会自动复用。</p>
   </div>
 </section>
 
+<div class="table-wrap">
 <table class="data-table">
   <thead>
     <tr>
       <th>名称</th>
       <th>分类</th>
       <th>负责人</th>
+      <th>运行时</th>
       <th>定时</th>
+      <th>资源锁</th>
+      <th>产物根目录</th>
       <th>最近状态</th>
       <th></th>
     </tr>
@@ -29,7 +33,19 @@
       </td>
       <td>{{ job.category }}</td>
       <td>{{ job.owner }}</td>
+      <td>{{ job.runtime.type }}{% if job.runtime.env %} / {{ job.runtime.env }}{% endif %}</td>
       <td>{{ job.schedule.type }}{% if job.schedule.day_of_week %} / {{ job.schedule.day_of_week }} {{ job.schedule.time }}{% endif %}</td>
+      <td>
+        <div class="lock-list compact">
+          {% for resource in job.resources %}
+          <span>{{ resource }}</span>
+          {% endfor %}
+          {% if not job.resources %}
+          <span class="muted">无</span>
+          {% endif %}
+        </div>
+      </td>
+      <td><code>{{ job.outputs.artifact_root }}</code></td>
       <td>
         {% if latest %}
         <a class="status {{ latest.status }}" href="/runs/{{ latest.id }}">{{ latest.status }}</a>
@@ -46,5 +62,5 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% endblock %}
-
