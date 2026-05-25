@@ -55,7 +55,7 @@ http://127.0.0.1:8000/jobs
 It runs:
 
 ```powershell
-conda run -n qnh-playwright --no-capture-output python scripts/run_weekly_finance_exports.py
+conda run -n qnh-playwright python scripts/run_weekly_finance_exports.py
 ```
 
 from:

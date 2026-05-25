@@ -58,8 +58,10 @@ class JobRunner:
             manifest = _parse_manifest(output_text)
             artifacts = _artifact_paths(manifest)
             manifest_path = _manifest_path(manifest)
-            status = "success" if return_code == 0 else "failed"
-            error = None if status == "success" else f"Process exited with code {return_code}"
+            output_failure = _output_indicates_failure(output_text)
+            manifest_failed = manifest.get("status") == "failed"
+            status = "success" if return_code == 0 and not output_failure and not manifest_failed else "failed"
+            error = None if status == "success" else _error_summary(return_code, output_text, manifest)
             return self.store.finish_run(
                 run.id,
                 status=status,
@@ -86,7 +88,6 @@ class JobRunner:
                 "run",
                 "-n",
                 job.runtime.env,
-                "--no-capture-output",
                 *job.command,
             ]
         raise ValueError(f"Unsupported runtime type for {job.id}: {job.runtime.type}")
@@ -126,3 +127,29 @@ def _manifest_path(manifest: dict[str, Any]) -> Path | None:
     if not output_dir:
         return None
     return Path(str(output_dir)) / "manifest.json"
+
+
+def _output_indicates_failure(output_text: str) -> bool:
+    failure_markers = (
+        "Traceback (most recent call last)",
+        "ERROR conda.cli.main_run",
+        "BrowserType.connect_over_cdp",
+        "playwright._impl._errors.Error",
+    )
+    return any(marker in output_text for marker in failure_markers)
+
+
+def _error_summary(return_code: int | None, output_text: str, manifest: dict[str, Any]) -> str:
+    for platform in manifest.get("platforms", []):
+        if isinstance(platform, dict) and platform.get("error"):
+            return str(platform["error"])
+    for line in reversed(output_text.splitlines()):
+        stripped = line.strip()
+        if stripped and (
+            "ERROR" in stripped
+            or "Traceback" in stripped
+            or "connect_over_cdp" in stripped
+            or "ECONNREFUSED" in stripped
+        ):
+            return stripped
+    return f"Process exited with code {return_code}"

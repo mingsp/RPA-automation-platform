@@ -85,3 +85,53 @@ sys.exit(3)
     assert record.return_code == 3
     assert "about to fail" in Path(record.log_file).read_text(encoding="utf-8")
 
+
+def test_conda_command_is_compatible_with_installed_conda_48(tmp_path):
+    script_repo = tmp_path / "scripts"
+    (script_repo / "package").mkdir(parents=True)
+    store = RunStore(tmp_path / "runs.sqlite3")
+    runner = JobRunner(script_repo=script_repo, store=store, log_dir=tmp_path / "logs")
+    job = AutomationJob(
+        id="conda-job",
+        name="Conda Job",
+        category="test",
+        owner="automation",
+        enabled=True,
+        schedule=ScheduleConfig(type="manual"),
+        runtime=RuntimeConfig(type="conda", env="qnh-playwright"),
+        working_directory=Path("package"),
+        command=("python", "fake.py"),
+        outputs=OutputConfig(artifact_root=script_repo / "artifacts"),
+        retry=RetryConfig(max_attempts=1, retry_interval_seconds=60),
+        source_file=script_repo / "registry" / "fake.yaml",
+        script_repo=script_repo,
+    )
+
+    command = runner._build_command(job)
+
+    assert command == ["conda", "run", "-n", "qnh-playwright", "python", "fake.py"]
+    assert "--no-capture-output" not in command
+
+
+def test_job_runner_treats_conda_traceback_output_as_failure_even_with_zero_exit(tmp_path):
+    script_repo = tmp_path / "scripts"
+    package = script_repo / "package"
+    package.mkdir(parents=True)
+    fake_script = package / "conda_false_success.py"
+    fake_script.write_text(
+        """
+print("ERROR conda.cli.main_run:execute(31): Subprocess failed")
+print("Traceback (most recent call last):")
+print("BrowserType.connect_over_cdp: connect ECONNREFUSED 127.0.0.1:9224")
+""",
+        encoding="utf-8",
+    )
+    store = RunStore(tmp_path / "runs.sqlite3")
+    runner = JobRunner(script_repo=script_repo, store=store, log_dir=tmp_path / "logs")
+    job = make_job(script_repo, (sys.executable, str(fake_script.name)))
+
+    record = runner.run_job(job)
+
+    assert record.status == "failed"
+    assert record.return_code == 0
+    assert "ECONNREFUSED" in record.error
