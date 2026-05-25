@@ -53,6 +53,52 @@ flowchart TB
   UI --> ArtifactStore
 ```
 
+## Enterprise Modules
+
+### Control Plane
+
+- Job registry.
+- Job catalog and ownership.
+- Manual run, retry, cancel, enable, disable.
+- Schedule management.
+- Run history and audit log.
+
+### Execution Plane
+
+- Run dispatcher.
+- Worker pool.
+- Resource lock manager.
+- Runtime adapters for conda, local Python, and future server workers.
+- Phase-aware run state updates.
+
+### Automation SDK
+
+Every automation package should expose the same high-level contract:
+
+```python
+submit_export(...) -> PendingExport
+PendingExport.collect() -> ExportedFile | None
+```
+
+This keeps browser work and polling work separate. Scripts can submit all export tasks first, then poll each task without freezing the whole run.
+
+### Artifact Pipeline
+
+- Raw file staging.
+- Final file validation.
+- Manifest generation.
+- Artifact download from UI.
+- Future retention and DingTalk delivery.
+
+### Observability
+
+- Structured run phases.
+- Logs per run.
+- Manifest per run.
+- Validation summaries.
+- Environment checks.
+- Future alerting and DingTalk notifications.
+
 ## Execution Model
 
 ### Run Queue
@@ -113,6 +159,16 @@ Browser download should not be the main synchronization primitive. A more reliab
 9. Record artifact and manifest.
 
 This avoids blocking the whole job on a large browser download and is also easier to retry.
+
+The finance package now follows this contract at the runner level:
+
+1. Submit Taobao export task.
+2. Submit JD export task.
+3. Submit Douyin export task.
+4. Poll all pending tasks in rounds.
+5. Finalize each task when its file is available and validated.
+
+Taobao still uses a browser download for the final file transfer because its export center currently exposes the download action through the page. The script therefore resets Chrome's download directory immediately before clicking Taobao's final download action and then polls the local download directory for a completed file.
 
 ## Finance-Specific Date Guard
 
@@ -201,7 +257,7 @@ If no Yingdao script exists, the requester must provide a precise operation spec
 
 ### Phase 3: Async Export Engine
 
-- Refactor finance scripts into submit/poll/download/validate phases.
+- Refactor all finance scripts into submit/poll/download/validate phases.
 - Submit Taobao, JD, and Douyin export tasks before waiting for large downloads.
 - Poll export records rather than freezing on browser download events.
 - Persist export task IDs in manifest for recovery.

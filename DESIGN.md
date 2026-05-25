@@ -45,11 +45,12 @@
 
 ## Layout
 
-- **Primary shell:** Left navigation plus content area for desktop; top navigation is acceptable for early local prototype only.
-- **Dashboard:** KPI strip, exception queue, running jobs, recent artifacts, and environment health.
-- **Jobs:** Filterable table grouped by category and owner.
-- **Run detail:** Timeline first, then log stream, manifest, artifacts, retries, and raw environment context.
-- **Artifacts:** Table/list view with file type, platform, week range, size, validation status, and download action.
+- **Primary shell:** Left navigation plus content area for desktop. Top navigation is acceptable only for the local prototype.
+- **Dashboard:** KPI strip, worker slots, queue depth, exception queue, running jobs, recent artifacts, and environment health.
+- **Jobs:** Filterable table grouped by category, owner, runtime, resource locks, and schedule.
+- **Run detail:** Phase timeline first, then log stream, manifest, artifacts, retries, resource locks, and raw environment context.
+- **Artifacts:** Table/list view with file type, platform, week range, size, validation status, retention status, and download action.
+- **Environment:** CDP status, Chrome profile status, conda status, output permissions, and worker pool capacity.
 - **Max content width:** 1440px for dense operation screens.
 - **Border radius:** 4px for tables/inputs, 6px for panels, 999px only for status pills.
 
@@ -60,6 +61,8 @@
 - **Long-running jobs:** Never rely on a frozen spinner; show phases such as queued, submitting, polling, downloading, validating, delivered.
 - **Downloads:** Treat export generation and file retrieval as separate phases.
 - **Errors:** Show root cause summary first, then full logs.
+- **Tables:** Wide tables must sit in an `overflow-x` container on narrow screens.
+- **Async states:** Loading, polling, queued, blocked, and retrying states must be text-visible, not color-only.
 
 ## Motion
 
@@ -74,6 +77,7 @@
 - Focus states must be visible.
 - All file/download links must include filename text.
 - Logs must be selectable and readable with monospace contrast.
+- Error summaries should use `role="alert"` or equivalent when the UI becomes interactive.
 
 ## Decisions Log
 
