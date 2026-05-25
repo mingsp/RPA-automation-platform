@@ -32,7 +32,7 @@ command:
   - python
   - scripts/run_weekly_finance_exports.py
 outputs:
-  artifact_root: F:\\work\\SpanAI-work\\WorkSpace\\playwright\\business-data-processing\\finance-processing
+  artifact_root: packages/finance-processing/outputs
 retry:
   max_attempts: 1
   retry_interval_seconds: 300
@@ -52,7 +52,7 @@ retry:
     assert job.working_directory == Path("packages/finance-processing")
     assert job.resolved_working_directory == tmp_path / "packages" / "finance-processing"
     assert job.command == ("python", "scripts/run_weekly_finance_exports.py")
-    assert job.outputs.artifact_root.name == "finance-processing"
+    assert job.outputs.artifact_root == Path("packages/finance-processing/outputs")
 
 
 def test_load_registry_keeps_disabled_jobs_visible(tmp_path):
@@ -103,4 +103,3 @@ enabled: true
 
     assert "owner" in str(exc.value)
     assert "command" in str(exc.value)
-

@@ -27,7 +27,7 @@ command:
   - python
   - fake.py
 outputs:
-  artifact_root: C:\\tmp\\finance
+  artifact_root: outputs/finance
 retry:
   max_attempts: 1
   retry_interval_seconds: 300
@@ -65,6 +65,17 @@ def test_jobs_page_lists_registered_finance_job(tmp_path):
     assert response.status_code == 200
     assert "财务周数据导出" in response.text
     assert "finance-weekly-export" in response.text
+
+
+def test_dashboard_page_shows_platform_summary(tmp_path):
+    client, _runner = make_client(tmp_path)
+
+    response = client.get("/dashboard")
+
+    assert response.status_code == 200
+    assert "控制台" in response.text
+    assert "脚本总数" in response.text
+    assert "finance" in response.text
 
 
 def test_api_jobs_returns_registered_jobs(tmp_path):

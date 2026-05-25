@@ -1,0 +1,83 @@
+{% extends "layout.html" %}
+{% block title %}控制台 - SpanAI Automation{% endblock %}
+{% block content %}
+<section class="section-head">
+  <div>
+    <h1>控制台</h1>
+    <p>脚本运行状态总览</p>
+  </div>
+</section>
+
+<section class="metric-grid">
+  <div>
+    <dt>脚本总数</dt>
+    <dd>{{ stats.jobs }}</dd>
+  </div>
+  <div>
+    <dt>已启用</dt>
+    <dd>{{ stats.enabled_jobs }}</dd>
+  </div>
+  <div>
+    <dt>成功运行</dt>
+    <dd>{{ stats.success_runs }}</dd>
+  </div>
+  <div>
+    <dt>失败运行</dt>
+    <dd>{{ stats.failed_runs }}</dd>
+  </div>
+  <div>
+    <dt>进行中</dt>
+    <dd>{{ stats.running_runs }}</dd>
+  </div>
+</section>
+
+<section class="split-grid">
+  <div>
+    <h2>分类</h2>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>分类</th>
+          <th>脚本数</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for category, count in category_counts.items() %}
+        <tr>
+          <td>{{ category }}</td>
+          <td>{{ count }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h2>最近运行</h2>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>脚本</th>
+          <th>状态</th>
+          <th>时间</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for run in latest_runs %}
+        <tr>
+          <td><a href="/runs/{{ run.id }}">#{{ run.id }}</a></td>
+          <td>{{ jobs_by_id[run.job_id].name if run.job_id in jobs_by_id else run.job_id }}</td>
+          <td><span class="status {{ run.status }}">{{ run.status }}</span></td>
+          <td>{{ run.started_at or run.created_at }}</td>
+        </tr>
+        {% endfor %}
+        {% if not latest_runs %}
+        <tr>
+          <td colspan="4"><span class="muted">暂无运行记录</span></td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

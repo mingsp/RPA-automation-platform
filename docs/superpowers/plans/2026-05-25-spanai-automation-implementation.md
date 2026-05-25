@@ -13,8 +13,8 @@
 ### Task 1: Create Official Repositories And Local Workspace
 
 **Files:**
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\playwright-automations`
+- Create: `<automation-platform>`
+- Create: `<playwright-automations>`
 - Create GitHub repos: `SpanAI-Automation/automation-platform`, `SpanAI-Automation/playwright-automations`
 
 - [ ] **Step 1: Verify organization access**
@@ -42,9 +42,9 @@ Expected: both repos exist and are private.
 Run:
 
 ```powershell
-New-Item -ItemType Directory -Force -Path 'F:\work\SpanAI-work\WorkSpace\SpanAI-Automation' | Out-Null
-gh repo clone SpanAI-Automation/automation-platform 'F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform'
-gh repo clone SpanAI-Automation/playwright-automations 'F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\playwright-automations'
+New-Item -ItemType Directory -Force -Path '<spanai-automation-workspace>' | Out-Null
+gh repo clone SpanAI-Automation/automation-platform '<automation-platform>'
+gh repo clone SpanAI-Automation/playwright-automations '<playwright-automations>'
 ```
 
 Expected: both local directories contain `.git`.
@@ -52,15 +52,15 @@ Expected: both local directories contain `.git`.
 ### Task 2: Migrate Finance Playwright Automation
 
 **Files:**
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\playwright-automations\packages\finance-processing\...`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\playwright-automations\registry\finance-weekly-export.yaml`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\playwright-automations\README.md`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\playwright-automations\packages\realtime-processing\README.md`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\playwright-automations\packages\t1-processing\README.md`
+- Create: `<playwright-automations>\packages\finance-processing\...`
+- Create: `<playwright-automations>\registry\finance-weekly-export.yaml`
+- Create: `<playwright-automations>\README.md`
+- Create: `<playwright-automations>\packages\realtime-processing\README.md`
+- Create: `<playwright-automations>\packages\t1-processing\README.md`
 
 - [ ] **Step 1: Copy existing finance package from the temporary repo**
 
-Copy `F:\work\SpanAI-work\WorkSpace\span-business-automation\playwright\finance-processing` to `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\playwright-automations\packages\finance-processing`.
+Copy `<legacy-finance-source-dir>` to `<playwright-automations>\packages\finance-processing`.
 
 Expected: source package code, scripts, config, and tests are present.
 
@@ -92,7 +92,7 @@ command:
   - python
   - scripts/run_weekly_finance_exports.py
 outputs:
-  artifact_root: F:\work\SpanAI-work\WorkSpace\playwright\business-data-processing\finance-processing
+  artifact_root: ${SPANAI_FINANCE_OUTPUT_DIR}
 retry:
   max_attempts: 1
   retry_interval_seconds: 300
@@ -105,8 +105,8 @@ Expected: platform can load this file as the first managed job.
 Run:
 
 ```powershell
-Set-Location 'F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\playwright-automations\packages\finance-processing'
-D:\python\anaconda\envs\qnh-playwright\python.exe -m pytest -q
+Set-Location '<playwright-automations>\packages\finance-processing'
+$env:SPANAI_PYTHON -m pytest -q
 ```
 
 Expected: all existing finance tests pass.
@@ -126,18 +126,18 @@ Expected: `SpanAI-Automation/playwright-automations` contains the migrated finan
 ### Task 3: Build Automation Platform Core With Tests
 
 **Files:**
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\automation_platform\registry.py`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\automation_platform\store.py`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\automation_platform\runner.py`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\tests\test_registry.py`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\tests\test_store.py`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\tests\test_runner.py`
+- Create: `<automation-platform>\automation_platform\registry.py`
+- Create: `<automation-platform>\automation_platform\store.py`
+- Create: `<automation-platform>\automation_platform\runner.py`
+- Create: `<automation-platform>\tests\test_registry.py`
+- Create: `<automation-platform>\tests\test_store.py`
+- Create: `<automation-platform>\tests\test_runner.py`
 
 - [ ] **Step 1: Write failing registry tests**
 
 Test that YAML jobs load, required fields are validated, disabled jobs are preserved but visible, and relative working directories resolve against the script repo.
 
-Run: `D:\python\anaconda\envs\qnh-playwright\python.exe -m pytest tests/test_registry.py -q`
+Run: `$env:SPANAI_PYTHON -m pytest tests/test_registry.py -q`
 
 Expected before implementation: import or function failure.
 
@@ -151,7 +151,7 @@ Expected after implementation: registry tests pass.
 
 Test that SQLite schema initializes, runs can be created as `queued`, transitioned to `running`, completed as `success` or `failed`, and listed newest first.
 
-Run: `D:\python\anaconda\envs\qnh-playwright\python.exe -m pytest tests/test_store.py -q`
+Run: `$env:SPANAI_PYTHON -m pytest tests/test_store.py -q`
 
 Expected before implementation: import or method failure.
 
@@ -165,7 +165,7 @@ Expected after implementation: store tests pass.
 
 Use a temporary script repo with a small Python script that prints a manifest JSON. Test that the runner sets cwd, writes a log file, records status, and parses artifact paths from stdout.
 
-Run: `D:\python\anaconda\envs\qnh-playwright\python.exe -m pytest tests/test_runner.py -q`
+Run: `$env:SPANAI_PYTHON -m pytest tests/test_runner.py -q`
 
 Expected before implementation: runner failure.
 
@@ -178,21 +178,21 @@ Expected after implementation: runner tests pass.
 ### Task 4: Build FastAPI Web UI And Scheduler
 
 **Files:**
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\automation_platform\settings.py`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\automation_platform\scheduler.py`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\automation_platform\web.py`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\automation_platform\templates\layout.html`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\automation_platform\templates\jobs.html`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\automation_platform\templates\job_detail.html`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\automation_platform\templates\run_detail.html`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\automation_platform\static\app.css`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\tests\test_web.py`
+- Create: `<automation-platform>\automation_platform\settings.py`
+- Create: `<automation-platform>\automation_platform\scheduler.py`
+- Create: `<automation-platform>\automation_platform\web.py`
+- Create: `<automation-platform>\automation_platform\templates\layout.html`
+- Create: `<automation-platform>\automation_platform\templates\jobs.html`
+- Create: `<automation-platform>\automation_platform\templates\job_detail.html`
+- Create: `<automation-platform>\automation_platform\templates\run_detail.html`
+- Create: `<automation-platform>\automation_platform\static\app.css`
+- Create: `<automation-platform>\tests\test_web.py`
 
 - [ ] **Step 1: Write failing web tests**
 
 Test that `/jobs` lists the finance job, `/api/jobs` returns JSON, and `POST /api/jobs/{id}/run` creates a queued run using a fake runner.
 
-Run: `D:\python\anaconda\envs\qnh-playwright\python.exe -m pytest tests/test_web.py -q`
+Run: `$env:SPANAI_PYTHON -m pytest tests/test_web.py -q`
 
 Expected before implementation: app factory failure.
 
@@ -211,12 +211,12 @@ Expected: platform can expose scheduled jobs without running them during unit te
 ### Task 5: Add Startup Scripts, Docs, And Verification
 
 **Files:**
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\README.md`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\requirements.txt`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\scripts\run_server.ps1`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\scripts\run_tests.ps1`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\docs\superpowers\specs\2026-05-25-spanai-automation-platform-design.md`
-- Create: `F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\docs\superpowers\plans\2026-05-25-spanai-automation-implementation.md`
+- Create: `<automation-platform>\README.md`
+- Create: `<automation-platform>\requirements.txt`
+- Create: `<automation-platform>\scripts\run_server.ps1`
+- Create: `<automation-platform>\scripts\run_tests.ps1`
+- Create: `<automation-platform>\docs\superpowers\specs\2026-05-25-spanai-automation-platform-design.md`
+- Create: `<automation-platform>\docs\superpowers\plans\2026-05-25-spanai-automation-implementation.md`
 
 - [ ] **Step 1: Add dependencies and scripts**
 
@@ -239,8 +239,8 @@ Expected: design history is preserved in the official repo.
 Run:
 
 ```powershell
-Set-Location 'F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform'
-D:\python\anaconda\envs\qnh-playwright\python.exe -m pytest -q
+Set-Location '<automation-platform>'
+$env:SPANAI_PYTHON -m pytest -q
 ```
 
 Expected: all platform tests pass.
@@ -250,7 +250,7 @@ Expected: all platform tests pass.
 Run:
 
 ```powershell
-D:\python\anaconda\envs\qnh-playwright\python.exe -c "from automation_platform.web import create_app; app = create_app(); print(app.title)"
+$env:SPANAI_PYTHON -c "from automation_platform.web import create_app; app = create_app(); print(app.title)"
 ```
 
 Expected: prints the platform title.
@@ -277,8 +277,8 @@ Expected: `SpanAI-Automation/automation-platform` contains the working local pla
 Run:
 
 ```powershell
-git -C 'F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\playwright-automations' remote -v
-git -C 'F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform' remote -v
+git -C '<playwright-automations>' remote -v
+git -C '<automation-platform>' remote -v
 ```
 
 Expected: both remotes point to `https://github.com/SpanAI-Automation/...`.
@@ -288,8 +288,8 @@ Expected: both remotes point to `https://github.com/SpanAI-Automation/...`.
 Run:
 
 ```powershell
-D:\python\anaconda\envs\qnh-playwright\python.exe -m pytest -q 'F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\playwright-automations\packages\finance-processing\tests'
-D:\python\anaconda\envs\qnh-playwright\python.exe -m pytest -q 'F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\automation-platform\tests'
+$env:SPANAI_PYTHON -m pytest -q '<playwright-automations>\packages\finance-processing\tests'
+$env:SPANAI_PYTHON -m pytest -q '<automation-platform>\tests'
 ```
 
 Expected: both test suites pass.
@@ -304,4 +304,3 @@ gh repo view SpanAI-Automation/playwright-automations --json name,visibility,url
 ```
 
 Expected: both repos are private and visible under `SpanAI-Automation`.
-

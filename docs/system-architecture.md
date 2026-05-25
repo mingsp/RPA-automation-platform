@@ -1,0 +1,129 @@
+# SpanAI Automation Platform Architecture
+
+## Goal
+
+Build a local-first automation operations platform for SpanAI scripts. The platform should make Playwright automations visible, runnable, schedulable, auditable, and portable before they are moved to a shared server.
+
+The first production workflow is `finance-weekly-export`. The same platform must later host finance, realtime, T-1, and other non-Playwright automation jobs.
+
+## Repository Boundaries
+
+- `automation-platform`: owns the web UI, scheduler, run history, logs, artifacts, environment checks, and execution orchestration.
+- `playwright-automations`: owns Playwright business scripts and YAML job registry files.
+- Machine-specific paths are never committed. Use environment variables such as `SPANAI_FINANCE_OUTPUT_DIR`, `SPANAI_PYTHON`, `SPANAI_SCRIPT_REPO`, and `SPANAI_PLATFORM_DATA_DIR`.
+
+## System Modules
+
+```mermaid
+flowchart LR
+  user["业务同事"] --> web["Automation Platform UI"]
+  web --> registry["Job Registry YAML"]
+  web --> scheduler["Scheduler"]
+  web --> runner["Runner"]
+  scheduler --> runner
+  runner --> scripts["Automation Packages"]
+  scripts --> browser["Chrome CDP Session"]
+  scripts --> artifacts["Local Artifact Directory"]
+  runner --> store["SQLite Run Store"]
+  runner --> logs["Run Logs"]
+  web --> store
+  web --> logs
+  web --> artifacts
+```
+
+## Job Lifecycle
+
+1. Register a script in `playwright-automations/registry/*.yaml`.
+2. Platform loads metadata: name, category, owner, runtime, command, schedule, retry, and artifact root.
+3. User clicks run, or scheduler triggers the job.
+4. Runner starts the job with the declared runtime.
+5. Script writes a manifest containing status, week range, platform-level results, raw files, final files, and error details.
+6. Platform records status, return code, manifest path, artifacts, and logs.
+7. UI exposes run detail, log download, manifest download, and artifact download.
+
+## Script Migration Levels
+
+### Level 1: Yingdao Flow Replay
+
+Use when Yingdao already has a stable workflow. Preferred source material:
+
+- Yingdao project/application export package or full script file.
+- Operation video as secondary reference.
+- Account, role, and page URL mapping.
+- Exported sample files and expected sheet/file rules.
+
+This is the fastest path because it exposes exact selectors, waits, branch conditions, pop-up handling, and retry decisions.
+
+### Level 2: Video-Guided Migration
+
+Use when only the operation video exists. It is workable, but each hidden state must be rediscovered in Playwright:
+
+- Date picker binding behavior.
+- Async export record API behavior.
+- Download URL source.
+- Pop-up timing.
+- Table refresh behavior.
+- Browser download event reliability.
+
+### Level 3: New Automation Development
+
+Use when Yingdao has no existing flow. The requester must provide a precise process spec:
+
+- Entry URL and logged-in account scope.
+- Business date range rule.
+- Every click/input/filter in order.
+- Expected pop-ups and when they appear.
+- Success/failure signals.
+- Download file naming and post-processing rules.
+- Retry and timeout expectations.
+- Final local output contract.
+
+## Platform Roadmap
+
+### Phase 1: Local Operations Console
+
+- Job list grouped by category.
+- Job detail page with schedule, runtime, command, and recent runs.
+- Manual run button.
+- Run detail page with live-ish log, manifest, and artifacts.
+- CDP environment check.
+- Local SQLite run history.
+
+### Phase 2: Production-Ready Local Platform
+
+- Job enable/disable controls.
+- Configurable schedules from UI.
+- Per-job concurrency lock.
+- Retry queue and cancellation.
+- Standard artifact browser.
+- Standard secret/config validation before run.
+- Health checklist for Chrome login, CDP, conda env, and output directory permissions.
+
+### Phase 3: Shared Server Migration
+
+- Service deployment with a persistent worker.
+- Role-based access control.
+- Server-side browser/session strategy.
+- Centralized artifact storage.
+- DingTalk notification and file push.
+- Audit log and retention policy.
+
+## Coding Contract For Business Scripts
+
+Every automation package should expose:
+
+- A command-line entrypoint.
+- A JSON manifest with consistent `status`, `output_dir`, and `platforms`.
+- Deterministic output directory controlled by env or CLI argument.
+- Focused tests for date logic, manifest logic, file post-processing, and platform-specific export record parsing.
+- No hardcoded local user paths.
+
+## Current Finance Contract
+
+`finance-weekly-export` exports the previous Monday-to-Sunday window from:
+
+- Taobao Flash: final workbook keeps exactly five finance-required sheets.
+- JD Seconds: final workbook is extracted from the downloaded zip.
+- Douyin Laike: final workbook is downloaded from the export record file URL.
+
+The current local output is controlled by `SPANAI_FINANCE_OUTPUT_DIR`. DingTalk push is intentionally deferred until local files are reviewed.

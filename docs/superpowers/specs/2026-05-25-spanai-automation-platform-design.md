@@ -14,7 +14,7 @@
 
 当前本地输出目标是：
 
-`F:\work\SpanAI-work\WorkSpace\playwright\business-data-processing\finance-processing`
+`${SPANAI_FINANCE_OUTPUT_DIR}`
 
 后续本地确认无误后，再接入钉钉推送。
 
@@ -135,7 +135,7 @@ command:
   - python
   - scripts/run_weekly_finance_exports.py
 outputs:
-  artifact_root: F:\work\SpanAI-work\WorkSpace\playwright\business-data-processing\finance-processing
+  artifact_root: ${SPANAI_FINANCE_OUTPUT_DIR}
 retry:
   max_attempts: 1
   retry_interval_seconds: 300
@@ -312,4 +312,3 @@ finance-processing/
 6. 接入 APScheduler，实现每周一定时执行。
 7. 本机完整跑通财务任务。
 8. 再规划钉钉推送和服务器迁移。
-

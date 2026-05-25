@@ -168,12 +168,34 @@ button:disabled {
   margin: 0;
 }
 
-.detail-grid div {
+.metric-grid,
+.split-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.metric-grid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin-bottom: 24px;
+}
+
+.split-grid {
+  grid-template-columns: minmax(260px, 0.8fr) minmax(420px, 1.2fr);
+  align-items: start;
+}
+
+.detail-grid div,
+.metric-grid div {
   min-width: 0;
   padding: 12px;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 6px;
+}
+
+.metric-grid dd {
+  font-size: 26px;
+  font-weight: 750;
 }
 
 dt {
@@ -213,3 +235,8 @@ code,
   background: #7a271a;
 }
 
+@media (max-width: 860px) {
+  .split-grid {
+    grid-template-columns: 1fr;
+  }
+}

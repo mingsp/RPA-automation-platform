@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
 $RepoRoot = Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')
-$DefaultPython = 'D:\python\anaconda\envs\qnh-playwright\python.exe'
+$DefaultPython = 'python'
 $Python = if ($env:SPANAI_PYTHON) { $env:SPANAI_PYTHON } else { $DefaultPython }
 
 if (-not $env:SPANAI_SCRIPT_REPO) {
@@ -14,4 +14,3 @@ if (-not $env:SPANAI_PLATFORM_DATA_DIR) {
 }
 
 & $Python -m uvicorn automation_platform.web:create_app --factory --host 127.0.0.1 --port 8000
-

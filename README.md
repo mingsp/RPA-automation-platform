@@ -4,12 +4,14 @@ Local-first automation management platform for SpanAI business scripts.
 
 The first managed job is `finance-weekly-export` from the sibling repository `playwright-automations`.
 
+See `docs/system-architecture.md` for the platform architecture and rollout plan.
+
 ## Local Layout
 
 Recommended local workspace:
 
 ```text
-F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\
+<spanai-automation-workspace>\
   automation-platform\
   playwright-automations\
 ```
@@ -18,10 +20,17 @@ F:\work\SpanAI-work\WorkSpace\SpanAI-Automation\
 
 The platform currently runs on the local Windows machine and uses the existing `qnh-playwright` conda environment.
 
+Create local machine settings in your terminal before starting the platform:
+
+```powershell
+$env:SPANAI_PYTHON = "<path-to-qnh-playwright-python>"
+$env:SPANAI_FINANCE_OUTPUT_DIR = "<finance-output-directory>"
+```
+
 Install platform-only dependencies:
 
 ```powershell
-D:\python\anaconda\envs\qnh-playwright\python.exe -m pip install -r requirements.txt
+$env:SPANAI_PYTHON -m pip install -r requirements.txt
 ```
 
 Start the local web app:
@@ -38,6 +47,8 @@ http://127.0.0.1:8000/jobs
 
 ## Environment Variables
 
+- `SPANAI_PYTHON`: Python executable used by helper scripts. Use the Python inside `qnh-playwright` on local Windows machines.
+- `SPANAI_FINANCE_OUTPUT_DIR`: local directory where finance export files should be written. Defaults to `packages\finance-processing\outputs` in `playwright-automations`.
 - `SPANAI_SCRIPT_REPO`: path to `playwright-automations`. Defaults to the sibling repo.
 - `SPANAI_PLATFORM_DATA_DIR`: platform SQLite and log directory. Defaults to `automation-platform\data`.
 - `SPANAI_CONDA_EXE`: conda executable. Defaults to `conda`.
@@ -64,10 +75,10 @@ from:
 ..\playwright-automations\packages\finance-processing
 ```
 
-The finance script exports the previous Monday-to-Sunday date range for Taobao Flash, JD Seconds, and Douyin Laike. Local output remains under:
+The finance script exports the previous Monday-to-Sunday date range for Taobao Flash, JD Seconds, and Douyin Laike. Local output is controlled by:
 
 ```text
-F:\work\SpanAI-work\WorkSpace\playwright\business-data-processing\finance-processing
+${SPANAI_FINANCE_OUTPUT_DIR}
 ```
 
 ## Tests
@@ -82,5 +93,5 @@ Run finance package tests:
 
 ```powershell
 Set-Location ..\playwright-automations\packages\finance-processing
-D:\python\anaconda\envs\qnh-playwright\python.exe -m pytest -q
+$env:SPANAI_PYTHON -m pytest -q
 ```

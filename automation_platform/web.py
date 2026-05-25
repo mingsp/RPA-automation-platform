@@ -53,7 +53,32 @@ def create_app(settings: Settings | None = None, runner: Any | None = None) -> F
 
     @app.get("/", include_in_schema=False)
     def index() -> RedirectResponse:
-        return RedirectResponse(url="/jobs")
+        return RedirectResponse(url="/dashboard")
+
+    @app.get("/dashboard", response_class=HTMLResponse)
+    def dashboard_page(request: Request) -> HTMLResponse:
+        runs = store.list_runs()
+        category_counts: dict[str, int] = {}
+        for job in jobs:
+            category_counts[job.category] = category_counts.get(job.category, 0) + 1
+        stats = {
+            "jobs": len(jobs),
+            "enabled_jobs": sum(1 for job in jobs if job.enabled),
+            "success_runs": sum(1 for run in runs if run.status == "success"),
+            "failed_runs": sum(1 for run in runs if run.status == "failed"),
+            "running_runs": sum(1 for run in runs if run.status in {"queued", "running"}),
+        }
+        latest_runs = runs[:8]
+        return templates.TemplateResponse(
+            request,
+            "dashboard.html",
+            {
+                "stats": stats,
+                "category_counts": category_counts,
+                "latest_runs": latest_runs,
+                "jobs_by_id": jobs_by_id,
+            },
+        )
 
     @app.get("/jobs", response_class=HTMLResponse)
     def jobs_page(request: Request) -> HTMLResponse:

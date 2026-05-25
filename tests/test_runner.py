@@ -41,9 +41,9 @@ import json
 print("starting fake job")
 print(json.dumps({
     "status": "success",
-    "output_dir": "C:/tmp/out",
+    "output_dir": "outputs/fake",
     "platforms": [
-        {"platform": "fake", "status": "success", "final_file": "C:/tmp/out/fake.xlsx"}
+        {"platform": "fake", "status": "success", "final_file": "outputs/fake/fake.xlsx"}
     ]
 }, ensure_ascii=False))
 """,
@@ -57,7 +57,7 @@ print(json.dumps({
 
     assert record.status == "success"
     assert record.return_code == 0
-    assert record.artifacts == ["C:/tmp/out/fake.xlsx"]
+    assert record.artifacts == ["outputs/fake/fake.xlsx"]
     assert record.log_file is not None
     assert "starting fake job" in Path(record.log_file).read_text(encoding="utf-8")
 
