@@ -21,7 +21,7 @@ class Settings:
     script_repo: Path = field(default_factory=default_script_repo)
     data_dir: Path = field(default_factory=default_data_dir)
     conda_executable: str = "conda"
-    start_scheduler: bool = True
+    start_scheduler: bool = False
     timezone: str = "Asia/Shanghai"
 
     @property
@@ -38,7 +38,6 @@ class Settings:
             script_repo=Path(os.environ.get("SPANAI_SCRIPT_REPO", str(default_script_repo()))),
             data_dir=Path(os.environ.get("SPANAI_PLATFORM_DATA_DIR", str(default_data_dir()))),
             conda_executable=os.environ.get("SPANAI_CONDA_EXE", "conda"),
-            start_scheduler=os.environ.get("SPANAI_START_SCHEDULER", "1") not in {"0", "false", "False"},
+            start_scheduler=os.environ.get("SPANAI_START_SCHEDULER", "0") in {"1", "true", "True"},
             timezone=os.environ.get("SPANAI_TIMEZONE", "Asia/Shanghai"),
         )
-

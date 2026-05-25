@@ -41,7 +41,7 @@ http://127.0.0.1:8000/jobs
 - `SPANAI_SCRIPT_REPO`: path to `playwright-automations`. Defaults to the sibling repo.
 - `SPANAI_PLATFORM_DATA_DIR`: platform SQLite and log directory. Defaults to `automation-platform\data`.
 - `SPANAI_CONDA_EXE`: conda executable. Defaults to `conda`.
-- `SPANAI_START_SCHEDULER`: set to `0` to disable scheduler startup.
+- `SPANAI_START_SCHEDULER`: set to `1` to enable scheduler startup. It is disabled by default while finance scripts are still being verified manually.
 - `SPANAI_TIMEZONE`: defaults to `Asia/Shanghai`.
 
 ## Current Job
@@ -84,4 +84,3 @@ Run finance package tests:
 Set-Location ..\playwright-automations\packages\finance-processing
 D:\python\anaconda\envs\qnh-playwright\python.exe -m pytest -q
 ```
-
