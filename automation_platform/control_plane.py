@@ -67,14 +67,24 @@ def build_platform_overview(
         "artifacts": len(artifacts),
         "resource_locks": len(resource_names),
     }
+    dingtalk_configured = settings.dingtalk.is_configured
+    delivery_status = "ready" if dingtalk_configured else "pending"
+    delivery_summary = "钉钉文件推送已接入" if dingtalk_configured else "钉钉、通知和后续外部分发"
     planes = (
         PlatformPlane("control", "控制平面", "ready", "注册、分类、权限和调度入口", str(metrics["jobs"])),
         PlatformPlane("execution", "执行平面", "ready", "队列、Worker 池和资源锁", str(settings.max_parallel_runs)),
         PlatformPlane("artifact", "产物流水线", "ready", "Manifest、日志和文件产物", str(metrics["artifacts"])),
-        PlatformPlane("delivery", "交付通道", "pending", "钉钉、通知和后续外部分发", "0"),
+        PlatformPlane("delivery", "交付通道", delivery_status, delivery_summary, "1" if dingtalk_configured else "0"),
     )
+    dingtalk_status = "configured" if dingtalk_configured else "not_configured"
+    if dingtalk_configured and settings.dingtalk.chat_id:
+        dingtalk_summary = "使用 chatId 群会话通道推送成功产物文件"
+    elif dingtalk_configured:
+        dingtalk_summary = "使用企业内部应用机器人推送成功产物文件"
+    else:
+        dingtalk_summary = "等待应用凭证、会话 ID 和推送规则"
     integrations = (
-        IntegrationChannel("dingtalk", "钉钉", "not_configured", "等待应用凭证、会话 ID 和推送规则"),
+        IntegrationChannel("dingtalk", "钉钉", dingtalk_status, dingtalk_summary),
     )
     return PlatformOverview(
         metrics=metrics,

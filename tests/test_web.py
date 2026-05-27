@@ -124,6 +124,31 @@ def test_api_overview_returns_platform_planes(tmp_path):
     assert payload["integrations"][0]["status"] == "not_configured"
 
 
+def test_integrations_page_shows_configured_dingtalk_channel(tmp_path):
+    script_repo = tmp_path / "playwright-automations"
+    write_finance_registry(script_repo)
+    from automation_platform.settings import DingtalkSettings
+
+    settings = Settings(
+        script_repo=script_repo,
+        data_dir=tmp_path / "data",
+        start_scheduler=False,
+        dingtalk=DingtalkSettings(
+            app_key="client-id",
+            app_secret="secret",
+            robot_code="robot-code",
+            open_conversation_id="conversation-id",
+        ),
+    )
+
+    client = TestClient(create_app(settings=settings, runner=FakeRunner()))
+
+    response = client.get("/integrations")
+
+    assert response.status_code == 200
+    assert "已配置" in response.text
+
+
 def test_api_run_creates_queued_run_and_invokes_runner(tmp_path):
     client, runner = make_client(tmp_path)
 

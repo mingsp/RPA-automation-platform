@@ -2,7 +2,7 @@ from pathlib import Path
 
 from automation_platform.control_plane import build_platform_overview, run_timeline
 from automation_platform.registry import AutomationJob, OutputConfig, RetryConfig, RuntimeConfig, ScheduleConfig
-from automation_platform.settings import Settings
+from automation_platform.settings import DingtalkSettings, Settings
 from automation_platform.store import RunStore
 
 
@@ -50,6 +50,52 @@ def test_platform_overview_exposes_enterprise_planes(tmp_path):
     assert overview.resource_names == ("account:taobao", "chrome-profile:default")
     assert overview.integration_channels[0].name == "钉钉"
     assert overview.integration_channels[0].status == "not_configured"
+
+
+def test_platform_overview_marks_dingtalk_configured_when_credentials_exist(tmp_path):
+    settings = Settings(
+        script_repo=tmp_path,
+        data_dir=tmp_path / "data",
+        dingtalk=DingtalkSettings(
+            app_key="client-id",
+            app_secret="secret",
+            robot_code="robot-code",
+            open_conversation_id="conversation-id",
+        ),
+    )
+
+    overview = build_platform_overview(
+        jobs=[make_job(tmp_path)],
+        runs=[],
+        artifacts=[],
+        settings=settings,
+    )
+
+    delivery_plane = next(plane for plane in overview.planes if plane.key == "delivery")
+    assert delivery_plane.status == "ready"
+    assert overview.integration_channels[0].status == "configured"
+
+
+def test_platform_overview_marks_dingtalk_configured_with_chat_id_target(tmp_path):
+    settings = Settings(
+        script_repo=tmp_path,
+        data_dir=tmp_path / "data",
+        dingtalk=DingtalkSettings(
+            app_key="client-id",
+            app_secret="secret",
+            chat_id="chat-id",
+        ),
+    )
+
+    overview = build_platform_overview(
+        jobs=[make_job(tmp_path)],
+        runs=[],
+        artifacts=[],
+        settings=settings,
+    )
+
+    assert overview.integration_channels[0].status == "configured"
+    assert "chatId" in overview.integration_channels[0].summary
 
 
 def test_run_timeline_marks_finished_run_steps(tmp_path):

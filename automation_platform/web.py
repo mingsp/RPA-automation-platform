@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .control_plane import build_platform_overview, run_timeline
+from .delivery import DingtalkFileDelivery, DingtalkRunDelivery
 from .dispatcher import RunDispatcher
 from .environment import check_cdp_endpoint
 from .registry import AutomationJob, load_registry
@@ -29,11 +30,13 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
     jobs = load_registry(settings.script_repo)
     jobs_by_id = {job.id: job for job in jobs}
     store = RunStore(settings.database_path)
+    delivery = _build_delivery(settings)
     runner = runner or JobRunner(
         script_repo=settings.script_repo,
         store=store,
         log_dir=settings.log_dir,
         conda_executable=settings.conda_executable,
+        delivery=delivery,
     )
     dispatcher = dispatcher or RunDispatcher(store=store, runner=runner, max_workers=settings.max_parallel_runs)
     scheduler = configure_scheduler(jobs, dispatcher, settings.timezone) if settings.start_scheduler else None
@@ -216,6 +219,12 @@ def _queue_run(
     if not job.enabled:
         raise HTTPException(status_code=400, detail=f"Job is disabled: {job_id}")
     return dispatcher.queue(job)
+
+
+def _build_delivery(settings: Settings) -> DingtalkRunDelivery | None:
+    if not settings.dingtalk.is_configured:
+        return None
+    return DingtalkRunDelivery(DingtalkFileDelivery(settings.dingtalk))
 
 
 def _job_or_404(jobs_by_id: dict[str, AutomationJob], job_id: str) -> AutomationJob:

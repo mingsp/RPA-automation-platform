@@ -68,6 +68,18 @@ http://127.0.0.1:8000/dashboard
 - `SPANAI_MAX_PARALLEL_RUNS`: max local worker slots for running jobs in parallel. Defaults to `2`.
 - `SPANAI_START_SCHEDULER`: set to `1` to enable scheduler startup. It is disabled by default while finance scripts are still being verified manually.
 - `SPANAI_TIMEZONE`: defaults to `Asia/Shanghai`.
+- `SPANAI_DINGTALK_ENABLED`: set to `1` to enable DingTalk file delivery when all credentials are present.
+- `SPANAI_DINGTALK_CLIENT_ID`: DingTalk internal app Client ID/AppKey.
+- `SPANAI_DINGTALK_CLIENT_SECRET`: DingTalk internal app Client Secret/AppSecret. Keep this out of Git.
+- `SPANAI_DINGTALK_CHAT_ID`: target group `chatId`. This is the current tested file-delivery mode.
+- `SPANAI_DINGTALK_ROBOT_CODE`: enterprise robot code for the newer robot `sampleFile` mode.
+- `SPANAI_DINGTALK_OPEN_CONVERSATION_ID`: target group conversation ID for the newer robot `sampleFile` mode.
+
+## DingTalk File Delivery
+
+When DingTalk is configured, successful runs upload every generated artifact with DingTalk media upload and send each file to the target group. The platform supports the tested `chatId + media_id` path and the newer enterprise robot `sampleFile` path. If delivery fails, the run is marked failed so the business handoff does not silently miss a file.
+
+Put real credentials in environment variables or an ignored local file such as `.env.local.ps1`; never commit secrets or group identifiers to GitHub.
 
 ## Current Job
 

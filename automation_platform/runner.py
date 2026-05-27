@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from .registry import AutomationJob
 from .store import RunRecord, RunStore
@@ -16,11 +16,13 @@ class JobRunner:
         store: RunStore,
         log_dir: Path,
         conda_executable: str = "conda",
+        delivery: Any | None = None,
     ) -> None:
         self.script_repo = script_repo
         self.store = store
         self.log_dir = log_dir
         self.conda_executable = conda_executable
+        self.delivery = delivery
 
     def run_job(self, job: AutomationJob, run_id: int | None = None) -> RunRecord:
         run = self.store.get_run(run_id) if run_id is not None else self.store.create_run(job.id)
@@ -62,6 +64,21 @@ class JobRunner:
             manifest_failed = manifest.get("status") == "failed"
             status = "success" if return_code == 0 and not output_failure and not manifest_failed else "failed"
             error = None if status == "success" else _error_summary(return_code, output_text, manifest)
+            if status == "success" and artifacts and self.delivery:
+                try:
+                    resolved_artifacts = _resolve_artifact_paths(artifacts, cwd)
+                    receipts = self.delivery.deliver_run(job, run, resolved_artifacts)
+                    with log_file.open("a", encoding="utf-8") as log:
+                        log.write("\nDelivery:\n")
+                        for receipt in receipts:
+                            log.write(
+                                f"- {receipt.channel}: {receipt.artifact_name} -> {receipt.external_id}\n"
+                            )
+                except Exception as exc:
+                    status = "failed"
+                    error = f"Delivery failed: {exc}"
+                    with log_file.open("a", encoding="utf-8") as log:
+                        log.write(f"\nERROR: {error}\n")
             return self.store.finish_run(
                 run.id,
                 status=status,
@@ -127,6 +144,14 @@ def _manifest_path(manifest: dict[str, Any]) -> Path | None:
     if not output_dir:
         return None
     return Path(str(output_dir)) / "manifest.json"
+
+
+def _resolve_artifact_paths(artifacts: Iterable[str], working_directory: Path) -> list[Path]:
+    paths: list[Path] = []
+    for artifact in artifacts:
+        path = Path(artifact)
+        paths.append(path if path.is_absolute() else working_directory / path)
+    return paths
 
 
 def _output_indicates_failure(output_text: str) -> bool:

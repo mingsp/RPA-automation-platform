@@ -30,6 +30,7 @@ flowchart LR
   scripts --> artifacts["Local Artifact Directory"]
   runner --> store["SQLite Run Store"]
   runner --> logs["Run Logs"]
+  runner --> dingtalk["DingTalk File Delivery"]
   web --> store
   web --> logs
   web --> artifacts
@@ -43,8 +44,9 @@ flowchart LR
 4. Queue accepts the run if worker capacity and resource locks allow it.
 5. Runner starts the job with the declared runtime.
 6. Script writes a manifest containing status, week range, platform-level results, raw files, final files, validation summaries, and error details.
-7. Platform records status, phase, return code, manifest path, artifacts, and logs.
-8. UI exposes run detail, log download, manifest download, artifact download, and retry/cancel actions.
+7. Platform uploads successful artifacts to DingTalk when the delivery channel is configured. The local test group currently uses `chatId + media_id`; enterprise robot `sampleFile` is also supported once the application robot is installed in the target group.
+8. Platform records status, phase, return code, manifest path, artifacts, and logs. Delivery failure marks the run failed.
+9. UI exposes run detail, log download, manifest download, artifact download, and retry/cancel actions.
 
 ## Parallel Execution
 
@@ -123,7 +125,7 @@ Use when Yingdao has no existing flow. The requester must provide a precise proc
 - Role-based access control.
 - Server-side browser/session strategy.
 - Centralized artifact storage.
-- DingTalk notification and file push.
+- DingTalk notification and file push with retention policy.
 - Audit log and retention policy.
 
 ## Coding Contract For Business Scripts
@@ -144,4 +146,4 @@ Every automation package should expose:
 - JD Seconds: final workbook is extracted from the downloaded zip.
 - Douyin Laike: final workbook is downloaded from the export record file URL.
 
-The current local output is controlled by `SPANAI_FINANCE_OUTPUT_DIR`. DingTalk push is intentionally deferred until local files are reviewed.
+The current local output is controlled by `SPANAI_FINANCE_OUTPUT_DIR`. When DingTalk delivery credentials are present, the three final workbooks are pushed to the configured test group after the run succeeds.

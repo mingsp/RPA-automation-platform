@@ -401,6 +401,11 @@ button:disabled {
   color: var(--success);
 }
 
+.status.configured {
+  background: #dcfae6;
+  color: var(--success);
+}
+
 .status.failed {
   background: #fee4e2;
   color: var(--danger);

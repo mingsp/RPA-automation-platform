@@ -12,6 +12,15 @@ from automation_platform.runner import JobRunner
 from automation_platform.store import RunStore
 
 
+class FakeDelivery:
+    def __init__(self) -> None:
+        self.calls = []
+
+    def deliver_run(self, job, run, artifact_paths):
+        self.calls.append((job.id, run.id, [path.name for path in artifact_paths]))
+        return []
+
+
 def make_job(script_repo: Path, command: tuple[str, ...]) -> AutomationJob:
     return AutomationJob(
         id="fake-job",
@@ -61,6 +70,84 @@ print(json.dumps({
     assert record.artifacts == ["outputs/fake/fake.xlsx"]
     assert record.log_file is not None
     assert "starting fake job" in Path(record.log_file).read_text(encoding="utf-8")
+
+
+def test_job_runner_delivers_successful_artifacts_after_job_finishes(tmp_path):
+    script_repo = tmp_path / "scripts"
+    package = script_repo / "package"
+    package.mkdir(parents=True)
+    fake_script = package / "fake_job.py"
+    fake_script.write_text(
+        """
+import json
+from pathlib import Path
+Path("outputs/fake").mkdir(parents=True, exist_ok=True)
+Path("outputs/fake/fake.xlsx").write_bytes(b"fake excel bytes")
+print(json.dumps({
+    "status": "success",
+    "output_dir": "outputs/fake",
+    "platforms": [
+        {"platform": "fake", "status": "success", "final_file": "outputs/fake/fake.xlsx"}
+    ]
+}, ensure_ascii=False))
+""",
+        encoding="utf-8",
+    )
+    store = RunStore(tmp_path / "runs.sqlite3")
+    delivery = FakeDelivery()
+    runner = JobRunner(
+        script_repo=script_repo,
+        store=store,
+        log_dir=tmp_path / "logs",
+        delivery=delivery,
+    )
+    job = make_job(script_repo, (sys.executable, str(fake_script.name)))
+
+    record = runner.run_job(job)
+
+    assert record.status == "success"
+    assert delivery.calls == [("fake-job", record.id, ["fake.xlsx"])]
+
+
+def test_job_runner_marks_run_failed_when_delivery_fails(tmp_path):
+    class FailingDelivery:
+        def deliver_run(self, job, run, artifact_paths):
+            raise RuntimeError("DingTalk refused the file")
+
+    script_repo = tmp_path / "scripts"
+    package = script_repo / "package"
+    package.mkdir(parents=True)
+    fake_script = package / "fake_job.py"
+    fake_script.write_text(
+        """
+import json
+from pathlib import Path
+Path("outputs/fake").mkdir(parents=True, exist_ok=True)
+Path("outputs/fake/fake.xlsx").write_bytes(b"fake excel bytes")
+print(json.dumps({
+    "status": "success",
+    "output_dir": "outputs/fake",
+    "platforms": [
+        {"platform": "fake", "status": "success", "final_file": "outputs/fake/fake.xlsx"}
+    ]
+}, ensure_ascii=False))
+""",
+        encoding="utf-8",
+    )
+    store = RunStore(tmp_path / "runs.sqlite3")
+    runner = JobRunner(
+        script_repo=script_repo,
+        store=store,
+        log_dir=tmp_path / "logs",
+        delivery=FailingDelivery(),
+    )
+    job = make_job(script_repo, (sys.executable, str(fake_script.name)))
+
+    record = runner.run_job(job)
+
+    assert record.status == "failed"
+    assert "Delivery failed" in record.error
+    assert "DingTalk refused the file" in record.error
 
 
 def test_job_runner_records_failed_exit_code(tmp_path):

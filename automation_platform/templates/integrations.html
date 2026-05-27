@@ -13,7 +13,7 @@
   <div class="panel">
     <div class="panel-head">
       <h2>{{ channel.name }}</h2>
-      <span class="status {{ channel.status }}">{{ "待配置" if channel.status == "not_configured" else channel.status }}</span>
+      <span class="status {{ channel.status }}">{{ "待配置" if channel.status == "not_configured" else "已配置" if channel.status == "configured" else channel.status }}</span>
     </div>
     <div class="panel-body">
       <p>{{ channel.summary }}</p>
