@@ -299,8 +299,8 @@ finance-processing/
 
 ## 14. 推荐实施顺序
 
-1. 创建 `SpanAI-Automation/automation-platform` 私有仓库。
-2. 创建 `SpanAI-Automation/playwright-automations` 私有仓库。
+1. 创建 `codewith1024/RPA-automation-platform` 私有仓库。
+2. 创建 `codewith1024/RPA-playwright-automations` 私有仓库。
 3. 迁移并整理现有财务脚本到 `playwright-automations`。
 4. 为财务脚本补齐 registry 配置。
 5. 在 `automation-platform` 中实现最小可用平台：

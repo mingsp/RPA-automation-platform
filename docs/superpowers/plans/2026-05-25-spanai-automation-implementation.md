@@ -15,7 +15,7 @@
 **Files:**
 - Create: `<automation-platform>`
 - Create: `<playwright-automations>`
-- Create GitHub repos: `SpanAI-Automation/automation-platform`, `SpanAI-Automation/playwright-automations`
+- Create GitHub repos: `codewith1024/RPA-automation-platform`, `codewith1024/RPA-playwright-automations`
 
 - [ ] **Step 1: Verify organization access**
 
@@ -28,11 +28,11 @@ Expected: `SpanAI-Automation`
 Run:
 
 ```powershell
-gh repo view SpanAI-Automation/automation-platform 2>$null
-if ($LASTEXITCODE -ne 0) { gh repo create SpanAI-Automation/automation-platform --private --description "Local-first automation management platform for SpanAI scripts" }
+gh repo view codewith1024/RPA-automation-platform 2>$null
+if ($LASTEXITCODE -ne 0) { gh repo create codewith1024/RPA-automation-platform --private --description "Local-first automation management platform for SpanAI scripts" }
 
-gh repo view SpanAI-Automation/playwright-automations 2>$null
-if ($LASTEXITCODE -ne 0) { gh repo create SpanAI-Automation/playwright-automations --private --description "Playwright business automation scripts for SpanAI" }
+gh repo view codewith1024/RPA-playwright-automations 2>$null
+if ($LASTEXITCODE -ne 0) { gh repo create codewith1024/RPA-playwright-automations --private --description "Playwright business automation scripts for SpanAI" }
 ```
 
 Expected: both repos exist and are private.
@@ -43,8 +43,8 @@ Run:
 
 ```powershell
 New-Item -ItemType Directory -Force -Path '<spanai-automation-workspace>' | Out-Null
-gh repo clone SpanAI-Automation/automation-platform '<automation-platform>'
-gh repo clone SpanAI-Automation/playwright-automations '<playwright-automations>'
+gh repo clone codewith1024/RPA-automation-platform '<automation-platform>'
+gh repo clone codewith1024/RPA-playwright-automations '<playwright-automations>'
 ```
 
 Expected: both local directories contain `.git`.
@@ -121,7 +121,7 @@ git commit -m "feat: migrate finance playwright automations"
 git push -u origin main
 ```
 
-Expected: `SpanAI-Automation/playwright-automations` contains the migrated finance package.
+Expected: `codewith1024/RPA-playwright-automations` contains the migrated finance package.
 
 ### Task 3: Build Automation Platform Core With Tests
 
@@ -265,7 +265,7 @@ git commit -m "feat: add local automation platform"
 git push -u origin main
 ```
 
-Expected: `SpanAI-Automation/automation-platform` contains the working local platform.
+Expected: `codewith1024/RPA-automation-platform` contains the working local platform.
 
 ### Task 6: Final Verification
 
@@ -281,7 +281,7 @@ git -C '<playwright-automations>' remote -v
 git -C '<automation-platform>' remote -v
 ```
 
-Expected: both remotes point to `https://github.com/SpanAI-Automation/...`.
+Expected: both remotes point to `https://github.com/codewith1024/RPA-...`.
 
 - [ ] **Step 2: Verify both test suites**
 
@@ -299,8 +299,8 @@ Expected: both test suites pass.
 Run:
 
 ```powershell
-gh repo view SpanAI-Automation/automation-platform --json name,visibility,url
-gh repo view SpanAI-Automation/playwright-automations --json name,visibility,url
+gh repo view codewith1024/RPA-automation-platform --json name,visibility,url
+gh repo view codewith1024/RPA-playwright-automations --json name,visibility,url
 ```
 
 Expected: both repos are private and visible under `SpanAI-Automation`.
