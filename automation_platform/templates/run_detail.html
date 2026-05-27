@@ -9,21 +9,23 @@
 <section class="section-head">
   <div>
     <h1>运行 #{{ run.id }}</h1>
-    <p>{{ run.job_id }}</p>
+    <p>{{ run_item.automation_name }}{% if run_item.business_period != "未记录" %}，业务周期 {{ run_item.business_period }}{% endif %}</p>
   </div>
-  <span class="status {{ run.status }}">{{ run.status }}</span>
+  <span class="status {{ run.status }}">{{ status_label }}</span>
 </section>
 
 <dl class="detail-grid">
+  <div><dt>自动化任务</dt><dd>{{ run_item.automation_name }}</dd></div>
+  <div><dt>业务周期</dt><dd>{{ run_item.business_period }}</dd></div>
+  <div><dt>运行结果</dt><dd><span class="status {{ run.status }}">{{ status_label }}</span></dd></div>
+  <div><dt>文件数量</dt><dd>{{ run_item.output_count }}</dd></div>
+  <div><dt>交付状态</dt><dd>{{ run_item.delivery }}</dd></div>
   <div><dt>创建</dt><dd>{{ run.created_at }}</dd></div>
   <div><dt>开始</dt><dd>{{ run.started_at or "" }}</dd></div>
   <div><dt>结束</dt><dd>{{ run.finished_at or "" }}</dd></div>
-  <div><dt>返回码</dt><dd>{{ run.return_code if run.return_code is not none else "" }}</dd></div>
-  <div><dt>日志</dt><dd>{% if run.log_file %}<a href="/runs/{{ run.id }}/log/download">{{ run.log_file|basename }}</a>{% endif %}</dd></div>
-  <div><dt>Manifest</dt><dd>{% if run.manifest_path %}<a href="/runs/{{ run.id }}/manifest/download">{{ run.manifest_path|basename }}</a>{% endif %}</dd></div>
 </dl>
 
-<h2>生命周期</h2>
+<h2>处理进度</h2>
 <ol class="timeline">
   {% for step in timeline %}
   <li class="{{ step.state }}">
@@ -34,7 +36,7 @@
 </ol>
 
 {% if run.artifacts %}
-<h2>产物</h2>
+<h2>文件</h2>
 <ul class="artifact-list">
   {% for artifact in run.artifacts %}
   <li><a href="/runs/{{ run.id }}/artifacts/{{ loop.index0 }}/download">{{ artifact|basename }}</a></li>
@@ -43,10 +45,17 @@
 {% endif %}
 
 {% if run.error %}
-<h2>错误</h2>
+<h2>异常原因</h2>
 <pre class="log error-log">{{ run.error }}</pre>
 {% endif %}
 
-<h2>日志</h2>
-<pre class="log">{{ log_text }}</pre>
+<details class="diagnostics">
+  <summary>运行明细</summary>
+  <dl class="detail-grid">
+    <div><dt>详细日志</dt><dd>{% if run.log_file %}<a href="/runs/{{ run.id }}/log/download">{{ run.log_file|basename }}</a>{% endif %}</dd></div>
+    <div><dt>运行明细文件</dt><dd>{% if run.manifest_path %}<a href="/runs/{{ run.id }}/manifest/download">{{ run.manifest_path|basename }}</a>{% endif %}</dd></div>
+  </dl>
+  <h2>详细日志</h2>
+  <pre class="log">{{ log_text }}</pre>
+</details>
 {% endblock %}

@@ -209,6 +209,13 @@ p {
   font-weight: 800;
 }
 
+.metric-grid span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 dt {
   color: var(--muted);
   font-size: 12px;
@@ -533,6 +540,26 @@ code {
 
 .error-log {
   background: #7a271a;
+}
+
+.diagnostics {
+  margin-top: 22px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.diagnostics summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 800;
+}
+
+.diagnostics .detail-grid {
+  margin-top: 14px;
+  margin-bottom: 18px;
 }
 
 @media (max-width: 960px) {

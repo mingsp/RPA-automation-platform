@@ -1,10 +1,10 @@
 {% extends "layout.html" %}
-{% block title %}脚本 - SpanAI Automation{% endblock %}
+{% block title %}自动化目录 - SpanAI Automation{% endblock %}
 {% block content %}
 <section class="section-head">
   <div>
-    <h1>脚本目录</h1>
-    <p>{{ jobs|length }} 个任务。后续迁移新业务时只需要新增注册文件，页面结构会自动复用。</p>
+    <h1>自动化目录</h1>
+    <p>{{ automation_cards|length }} 个自动化任务。后续迁移新业务时，按同一套目录、运行记录和文件交付方式接入。</p>
   </div>
 </section>
 
@@ -13,49 +13,30 @@
   <thead>
     <tr>
       <th>名称</th>
-      <th>分类</th>
+      <th>业务域</th>
       <th>负责人</th>
-      <th>运行时</th>
-      <th>定时</th>
-      <th>资源锁</th>
-      <th>产物根目录</th>
-      <th>最近状态</th>
+      <th>运行安排</th>
+      <th>最近结果</th>
+      <th>文件交付</th>
       <th></th>
     </tr>
   </thead>
   <tbody>
-    {% for job in jobs %}
-    {% set latest = latest_runs[job.id] %}
+    {% for automation in automation_cards %}
     <tr>
       <td>
-        <a class="strong-link" href="/jobs/{{ job.id }}">{{ job.name }}</a>
-        <div class="muted">{{ job.id }}</div>
+        <a class="strong-link" href="/jobs/{{ automation.id }}">{{ automation.name }}</a>
       </td>
-      <td>{{ job.category }}</td>
-      <td>{{ job.owner }}</td>
-      <td>{{ job.runtime.type }}{% if job.runtime.env %} / {{ job.runtime.env }}{% endif %}</td>
-      <td>{{ job.schedule.type }}{% if job.schedule.day_of_week %} / {{ job.schedule.day_of_week }} {{ job.schedule.time }}{% endif %}</td>
+      <td>{{ automation.domain }}</td>
+      <td>{{ automation.owner }}</td>
+      <td>{{ automation.schedule }}</td>
       <td>
-        <div class="lock-list compact">
-          {% for resource in job.resources %}
-          <span>{{ resource }}</span>
-          {% endfor %}
-          {% if not job.resources %}
-          <span class="muted">无</span>
-          {% endif %}
-        </div>
+        <span class="status {{ automation.latest_status }}">{{ automation.latest_status_label }}</span>
       </td>
-      <td><code>{{ job.outputs.artifact_root }}</code></td>
-      <td>
-        {% if latest %}
-        <a class="status {{ latest.status }}" href="/runs/{{ latest.id }}">{{ latest.status }}</a>
-        {% else %}
-        <span class="muted">无记录</span>
-        {% endif %}
-      </td>
+      <td>{{ automation.delivery }}</td>
       <td class="actions">
-        <form method="post" action="/jobs/{{ job.id }}/run">
-          <button type="submit" {% if not job.enabled %}disabled{% endif %}>运行</button>
+        <form method="post" action="/jobs/{{ automation.id }}/run">
+          <button type="submit" {% if not automation.enabled %}disabled{% endif %}>运行</button>
         </form>
       </td>
     </tr>

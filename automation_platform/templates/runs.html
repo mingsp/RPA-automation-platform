@@ -4,7 +4,7 @@
 <section class="section-head">
   <div>
     <h1>运行记录</h1>
-    <p>{{ runs|length }} 条记录。失败、重跑、日志与产物都从这里追溯。</p>
+    <p>{{ run_items|length }} 条记录。每次任务运行的业务周期、结果、文件和交付情况都从这里追溯。</p>
   </div>
 </section>
 
@@ -13,27 +13,33 @@
   <thead>
     <tr>
       <th>ID</th>
-      <th>脚本</th>
-      <th>状态</th>
+      <th>自动化任务</th>
+      <th>业务周期</th>
+      <th>结果</th>
       <th>开始</th>
       <th>结束</th>
-      <th>返回码</th>
+      <th>文件</th>
+      <th>交付</th>
     </tr>
   </thead>
   <tbody>
-    {% for run in runs %}
+    {% for run in run_items %}
     <tr>
       <td><a href="/runs/{{ run.id }}">#{{ run.id }}</a></td>
-      <td>
-        {{ jobs_by_id[run.job_id].name if run.job_id in jobs_by_id else run.job_id }}
-        <div class="muted">{{ run.job_id }}</div>
-      </td>
-      <td><span class="status {{ run.status }}">{{ run.status }}</span></td>
-      <td>{{ run.started_at or run.created_at }}</td>
+      <td>{{ run.automation_name }}</td>
+      <td>{{ run.business_period }}</td>
+      <td><span class="status {{ run.status }}">{{ run.status_label }}</span></td>
+      <td>{{ run.started_at }}</td>
       <td>{{ run.finished_at or "" }}</td>
-      <td>{{ run.return_code if run.return_code is not none else "" }}</td>
+      <td>{{ run.output_count }}</td>
+      <td>{{ run.delivery }}</td>
     </tr>
     {% endfor %}
+    {% if not run_items %}
+    <tr>
+      <td colspan="8"><span class="muted">暂无运行记录</span></td>
+    </tr>
+    {% endif %}
   </tbody>
 </table>
 </div>

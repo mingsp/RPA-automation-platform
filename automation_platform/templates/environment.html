@@ -1,25 +1,25 @@
 {% extends "layout.html" %}
-{% block title %}环境 - SpanAI Automation{% endblock %}
+{% block title %}系统管理 - SpanAI Automation{% endblock %}
 {% block content %}
 <section class="section-head">
   <div>
-    <h1>环境</h1>
-    <p>浏览器与本机执行环境</p>
+    <h1>系统管理</h1>
+    <p>管理员用于确认执行机器、浏览器连接和账号环境是否可用。普通业务运行优先从工作台和自动化目录进入。</p>
   </div>
 </section>
 
 <dl class="detail-grid">
   <div>
-    <dt>CDP Endpoint</dt>
+    <dt>浏览器连接地址</dt>
     <dd>{{ browser_environment.endpoint }}</dd>
   </div>
   <div>
     <dt>状态</dt>
     <dd>
       {% if browser_environment.available %}
-      <span class="status success">available</span>
+      <span class="status success">可用</span>
       {% else %}
-      <span class="status failed">unavailable</span>
+      <span class="status failed">不可用</span>
       {% endif %}
     </dd>
   </div>
@@ -28,7 +28,7 @@
     <dd>{{ browser_environment.browser or "" }}</dd>
   </div>
   <div>
-    <dt>WebSocket</dt>
+    <dt>浏览器会话</dt>
     <dd>{{ browser_environment.websocket_url or "" }}</dd>
   </div>
 </dl>
@@ -38,4 +38,3 @@
 <pre class="log error-log">{{ browser_environment.error }}</pre>
 {% endif %}
 {% endblock %}
-

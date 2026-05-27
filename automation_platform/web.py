@@ -9,7 +9,17 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from .control_plane import build_platform_overview, run_timeline
+from .control_plane import (
+    build_automation_cards,
+    build_file_delivery_items,
+    build_platform_overview,
+    build_run_items,
+    category_label,
+    delivery_label,
+    run_timeline,
+    schedule_label,
+    status_label,
+)
 from .delivery import DingtalkFileDelivery, DingtalkRunDelivery
 from .dispatcher import RunDispatcher
 from .environment import check_cdp_endpoint
@@ -79,16 +89,23 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
         for job in jobs:
             category_counts[job.category] = category_counts.get(job.category, 0) + 1
         latest_runs = runs[:8]
+        latest_run_items = build_run_items(latest_runs, jobs_by_id, settings)
+        latest_file_items = build_file_delivery_items(artifacts[:5], {run.id: run for run in runs}, jobs_by_id, settings)
         return templates.TemplateResponse(
             request,
             "dashboard.html",
             {
                 "stats": overview.metrics,
+                "headline_metrics": overview.headline_metrics,
                 "planes": overview.planes,
+                "business_areas": overview.business_areas,
+                "business_domains": overview.business_domains,
                 "integrations": overview.integration_channels,
                 "category_counts": category_counts,
                 "latest_runs": latest_runs,
+                "latest_run_items": latest_run_items,
                 "latest_artifacts": artifacts[:5],
+                "latest_file_items": latest_file_items,
                 "jobs_by_id": jobs_by_id,
                 "resource_names": overview.resource_names,
             },
@@ -100,35 +117,51 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
             job.id: (store.list_runs_for_job(job.id, limit=1)[0] if store.list_runs_for_job(job.id, limit=1) else None)
             for job in jobs
         }
+        automation_cards = build_automation_cards(jobs, latest_runs, settings)
         return templates.TemplateResponse(
             request,
             "jobs.html",
-            {"jobs": jobs, "latest_runs": latest_runs},
+            {"jobs": jobs, "latest_runs": latest_runs, "automation_cards": automation_cards},
         )
 
     @app.get("/jobs/{job_id}", response_class=HTMLResponse)
     def job_detail(request: Request, job_id: str) -> HTMLResponse:
         job = _job_or_404(jobs_by_id, job_id)
+        latest = store.list_runs_for_job(job.id, limit=1)
+        automation = build_automation_cards(jobs=[job], latest_runs={job.id: latest[0] if latest else None}, settings=settings)[0]
         return templates.TemplateResponse(
             request,
             "job_detail.html",
-            {"job": job, "runs": store.list_runs_for_job(job.id)},
+            {
+                "job": job,
+                "automation": automation,
+                "runs": build_run_items(store.list_runs_for_job(job.id), jobs_by_id, settings),
+                "schedule_label": schedule_label(job),
+                "domain_label": category_label(job.category),
+            },
         )
 
     @app.get("/runs", response_class=HTMLResponse)
     def runs_page(request: Request) -> HTMLResponse:
+        runs = store.list_runs()
         return templates.TemplateResponse(
             request,
             "runs.html",
-            {"runs": store.list_runs(), "jobs_by_id": jobs_by_id},
+            {"runs": runs, "run_items": build_run_items(runs, jobs_by_id, settings), "jobs_by_id": jobs_by_id},
         )
 
     @app.get("/artifacts", response_class=HTMLResponse)
     def artifacts_page(request: Request) -> HTMLResponse:
+        runs = store.list_runs()
+        artifacts = store.list_artifacts()
         return templates.TemplateResponse(
             request,
             "artifacts.html",
-            {"artifacts": store.list_artifacts(), "jobs_by_id": jobs_by_id},
+            {
+                "artifacts": artifacts,
+                "file_items": build_file_delivery_items(artifacts, {run.id: run for run in runs}, jobs_by_id, settings),
+                "jobs_by_id": jobs_by_id,
+            },
         )
 
     @app.get("/integrations", response_class=HTMLResponse)
@@ -158,10 +191,19 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
     def run_detail(request: Request, run_id: int) -> HTMLResponse:
         run = _run_or_404(store, run_id)
         log_text = _read_log(run.log_file)
+        run_item = build_run_items([run], jobs_by_id, settings)[0]
         return templates.TemplateResponse(
             request,
             "run_detail.html",
-            {"run": run, "timeline": run_timeline(run), "log_text": log_text},
+            {
+                "run": run,
+                "run_item": run_item,
+                "job": jobs_by_id.get(run.job_id),
+                "timeline": run_timeline(run),
+                "log_text": log_text,
+                "status_label": status_label(run.status),
+                "delivery_label": delivery_label(settings),
+            },
         )
 
     @app.get("/runs/{run_id}/artifacts/{artifact_index}/download")

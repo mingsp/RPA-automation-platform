@@ -95,7 +95,7 @@ def test_platform_overview_marks_dingtalk_configured_with_chat_id_target(tmp_pat
     )
 
     assert overview.integration_channels[0].status == "configured"
-    assert "chatId" in overview.integration_channels[0].summary
+    assert "群会话" in overview.integration_channels[0].summary
 
 
 def test_run_timeline_marks_finished_run_steps(tmp_path):
@@ -107,5 +107,5 @@ def test_run_timeline_marks_finished_run_steps(tmp_path):
 
     timeline = run_timeline(finished)
 
-    assert [step.label for step in timeline] == ["排队", "执行", "完成", "产物"]
+    assert [step.label for step in timeline] == ["排队", "执行", "完成", "文件"]
     assert [step.state for step in timeline] == ["done", "done", "done", "done"]

@@ -1,59 +1,30 @@
 {% extends "layout.html" %}
-{% block title %}控制台 - SpanAI Automation{% endblock %}
+{% block title %}工作台 - SpanAI Automation{% endblock %}
 {% block content %}
 <section class="section-head">
   <div>
-    <h1>自动化运营中枢</h1>
-    <p>统一管理脚本、任务队列、Worker 池、资源锁、运行记录和产物中心。财务周数据导出是当前第一个生产能力。</p>
+    <h1>工作台</h1>
+    <p>查看业务自动化任务的运行情况、文件交付和异常记录。财务周数据导出是当前第一个已接入业务域。</p>
   </div>
 </section>
 
 <section class="metric-grid">
+  {% for metric in headline_metrics %}
   <div>
-    <dt>脚本总数</dt>
-    <dd>{{ stats.jobs }}</dd>
+    <dt>{{ metric.label }}</dt>
+    <dd>{{ metric.value }}</dd>
+    <span>{{ metric.helper }}</span>
   </div>
-  <div>
-    <dt>已启用</dt>
-    <dd>{{ stats.enabled_jobs }}</dd>
-  </div>
-  <div>
-    <dt>成功运行</dt>
-    <dd>{{ stats.success_runs }}</dd>
-  </div>
-  <div>
-    <dt>失败运行</dt>
-    <dd>{{ stats.failed_runs }}</dd>
-  </div>
-  <div>
-    <dt>进行中</dt>
-    <dd>{{ stats.running_runs }}</dd>
-  </div>
-  <div>
-    <dt>任务队列</dt>
-    <dd>{{ stats.queued_runs }}</dd>
-  </div>
-  <div>
-    <dt>Worker 池</dt>
-    <dd>{{ stats.max_parallel_runs }}</dd>
-  </div>
-  <div>
-    <dt>资源锁</dt>
-    <dd>{{ stats.resource_locks }}</dd>
-  </div>
-  <div>
-    <dt>产物中心</dt>
-    <dd>{{ stats.artifacts }}</dd>
-  </div>
+  {% endfor %}
 </section>
 
 <section class="plane-grid">
-  {% for plane in planes %}
-  <div class="plane-card {{ plane.status }}">
-    <span>{{ plane.status }}</span>
-    <h2>{{ plane.name }}</h2>
-    <strong>{{ plane.primary_metric }}</strong>
-    <p>{{ plane.summary }}</p>
+  {% for area in business_areas %}
+  <div class="plane-card {{ area.status }}">
+    <span>{{ area.status_label }}</span>
+    <h2>{{ area.name }}</h2>
+    <strong>{{ area.primary_metric }}</strong>
+    <p>{{ area.summary }}</p>
   </div>
   {% endfor %}
 </section>
@@ -62,37 +33,37 @@
   <div class="panel">
     <div class="panel-head">
       <h2>业务域</h2>
-      <span class="muted">按脚本分类扩展</span>
+      <span class="muted">后续任务逐步接入</span>
     </div>
     <table class="data-table">
       <thead>
         <tr>
-          <th>分类</th>
-          <th>脚本数</th>
+          <th>业务域</th>
+          <th>自动化任务</th>
         </tr>
       </thead>
       <tbody>
-        {% for category, count in category_counts.items() %}
+        {% for domain in business_domains %}
         <tr>
-          <td>{{ category }}</td>
-          <td>{{ count }}</td>
+          <td>{{ domain.name }}</td>
+          <td>{{ domain.automation_count }}</td>
         </tr>
         {% endfor %}
+        {% if not business_domains %}
+        <tr>
+          <td colspan="2"><span class="muted">暂无业务域</span></td>
+        </tr>
+        {% endif %}
       </tbody>
     </table>
   </div>
   <div class="panel">
     <div class="panel-head">
-      <h2>资源锁</h2>
-      <span class="muted">避免账号、Chrome profile、目录冲突</span>
+      <h2>运行保障</h2>
+      <span class="muted">为多任务迁移预留</span>
     </div>
-    <div class="lock-list">
-      {% for resource in resource_names %}
-      <span>{{ resource }}</span>
-      {% endfor %}
-      {% if not resource_names %}
-      <span class="muted">暂无资源锁</span>
-      {% endif %}
+    <div class="panel-body">
+      <p>平台会统一安排任务运行，避免多个任务争抢同一业务账号或执行环境。后续接入实时数据、T-1 数据和更多 RPA 任务时，仍复用同一套运行管理方式。</p>
     </div>
   </div>
 </section>
@@ -106,24 +77,26 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>ID</th>
-          <th>脚本</th>
-          <th>状态</th>
+          <th>记录</th>
+          <th>自动化任务</th>
+          <th>结果</th>
+          <th>业务周期</th>
           <th>时间</th>
         </tr>
       </thead>
       <tbody>
-        {% for run in latest_runs %}
+        {% for run in latest_run_items %}
         <tr>
           <td><a href="/runs/{{ run.id }}">#{{ run.id }}</a></td>
-          <td>{{ jobs_by_id[run.job_id].name if run.job_id in jobs_by_id else run.job_id }}</td>
-          <td><span class="status {{ run.status }}">{{ run.status }}</span></td>
+          <td>{{ run.automation_name }}</td>
+          <td><span class="status {{ run.status }}">{{ run.status_label }}</span></td>
+          <td>{{ run.business_period }}</td>
           <td>{{ run.started_at or run.created_at }}</td>
         </tr>
         {% endfor %}
-        {% if not latest_runs %}
+        {% if not latest_run_items %}
         <tr>
-          <td colspan="4"><span class="muted">暂无运行记录</span></td>
+          <td colspan="5"><span class="muted">暂无运行记录</span></td>
         </tr>
         {% endif %}
       </tbody>
@@ -131,28 +104,28 @@
   </div>
   <div class="panel">
     <div class="panel-head">
-      <h2>最新产物</h2>
-      <a href="/artifacts">进入产物中心</a>
+      <h2>最新文件</h2>
+      <a href="/artifacts">进入文件交付</a>
     </div>
     <table class="data-table">
       <thead>
         <tr>
           <th>文件</th>
-          <th>脚本</th>
-          <th>状态</th>
+          <th>自动化任务</th>
+          <th>交付</th>
         </tr>
       </thead>
       <tbody>
-        {% for artifact in latest_artifacts %}
+        {% for artifact in latest_file_items %}
         <tr>
           <td><a href="/runs/{{ artifact.run_id }}/artifacts/{{ artifact.artifact_index }}/download">{{ artifact.name }}</a></td>
-          <td>{{ jobs_by_id[artifact.job_id].name if artifact.job_id in jobs_by_id else artifact.job_id }}</td>
-          <td><span class="status {{ artifact.status }}">{{ artifact.status }}</span></td>
+          <td>{{ artifact.automation_name }}</td>
+          <td>{{ artifact.delivery }}</td>
         </tr>
         {% endfor %}
-        {% if not latest_artifacts %}
+        {% if not latest_file_items %}
         <tr>
-          <td colspan="3"><span class="muted">暂无产物</span></td>
+          <td colspan="3"><span class="muted">暂无文件</span></td>
         </tr>
         {% endif %}
       </tbody>

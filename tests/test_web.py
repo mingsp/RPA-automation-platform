@@ -75,10 +75,13 @@ def test_jobs_page_lists_registered_finance_job(tmp_path):
 
     assert response.status_code == 200
     assert "财务周数据导出" in response.text
-    assert "finance-weekly-export" in response.text
-    assert "运行时" in response.text
-    assert "资源锁" in response.text
-    assert "chrome-profile:default" in response.text
+    assert "自动化目录" in response.text
+    assert "财务数据" in response.text
+    assert "运行安排" in response.text
+    assert "文件交付" in response.text
+    assert "运行时" not in response.text
+    assert "资源锁" not in response.text
+    assert "chrome-profile:default" not in response.text
 
 
 def test_dashboard_page_shows_platform_summary(tmp_path):
@@ -87,17 +90,16 @@ def test_dashboard_page_shows_platform_summary(tmp_path):
     response = client.get("/dashboard")
 
     assert response.status_code == 200
-    assert "自动化运营中枢" in response.text
-    assert "脚本总数" in response.text
-    assert "任务队列" in response.text
-    assert "Worker 池" in response.text
-    assert "资源锁" in response.text
-    assert "产物中心" in response.text
-    assert "控制平面" in response.text
-    assert "执行平面" in response.text
-    assert "产物流水线" in response.text
-    assert "交付通道" in response.text
-    assert "finance" in response.text
+    assert "工作台" in response.text
+    assert "自动化任务" in response.text
+    assert "可运行任务" in response.text
+    assert "异常记录" in response.text
+    assert "文件结果" in response.text
+    assert "运行保障" in response.text
+    assert "文件交付" in response.text
+    assert "财务数据" in response.text
+    assert "Worker 池" not in response.text
+    assert "资源锁" not in response.text
 
 
 def test_api_jobs_returns_registered_jobs(tmp_path):
@@ -170,7 +172,8 @@ def test_runs_page_lists_run_history(tmp_path):
     response = client.get("/runs")
 
     assert response.status_code == 200
-    assert "finance-weekly-export" in response.text
+    assert "财务周数据导出" in response.text
+    assert "业务周期" in response.text
     assert "#1" in response.text
 
 
@@ -188,7 +191,7 @@ def test_artifacts_page_lists_files_generated_by_runs(tmp_path):
     response = client.get("/artifacts")
 
     assert response.status_code == 200
-    assert "产物中心" in response.text
+    assert "文件交付" in response.text
     assert "taobao.xlsx" in response.text
     assert "财务周数据导出" in response.text
     assert f"/runs/{run.id}/artifacts/0/download" in response.text
@@ -253,10 +256,11 @@ def test_run_detail_links_to_log_manifest_and_artifact_downloads(tmp_path):
     assert f"/runs/{run.id}/log/download" in response.text
     assert f"/runs/{run.id}/manifest/download" in response.text
     assert f"/runs/{run.id}/artifacts/0/download" in response.text
-    assert "生命周期" in response.text
+    assert "处理进度" in response.text
     assert "排队" in response.text
     assert "执行" in response.text
     assert "完成" in response.text
+    assert "文件" in response.text
 
 
 def test_download_endpoints_return_recorded_files(tmp_path):
