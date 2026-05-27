@@ -8,6 +8,7 @@ Core platform docs:
 
 - `DESIGN.md`: enterprise UI and product design source of truth.
 - `docs/system-architecture.md`: current architecture overview.
+- `docs/setup-and-operations.md`: detailed installation, dependency, startup, Chrome CDP, DingTalk, schedule, and troubleshooting guide.
 - `docs/enterprise-platform-blueprint.md`: target enterprise architecture, parallel execution, and async export roadmap.
 - `docs/reference-architecture.md`: notes from Airflow, Temporal, Kestra, and n8n that inform the platform split.
 
@@ -55,7 +56,7 @@ http://127.0.0.1:8000/dashboard
 - `/dashboard`: operations overview for job count, queue depth, worker pool, resource locks, recent runs, and recent artifacts.
 - `/jobs`: reusable job catalog. New finance, realtime, T-1, or non-Playwright automations appear here after adding a registry YAML file.
 - `/runs`: execution history with status, return code, timestamps, logs, manifest, and artifacts.
-- `/artifacts`: artifact center for generated files. DingTalk delivery will attach to this layer later.
+- `/artifacts`: artifact center for generated files and DingTalk delivery outputs.
 - `/environment`: local machine checks such as Chrome CDP availability.
 
 ## Environment Variables

@@ -1,0 +1,251 @@
+# Setup And Operations
+
+This document is the operator-facing setup guide for `codewith1024/RPA-automation-platform` and the sibling script repository `codewith1024/RPA-playwright-automations`.
+
+The current production workflow is `finance-weekly-export`: every Monday it exports the previous Monday-to-Sunday finance files from Taobao Flash, JD Seconds, and Douyin Laike, then pushes the final files through DingTalk when delivery credentials are configured.
+
+## 1. Prerequisites
+
+- Windows 10 or Windows 11.
+- Git.
+- GitHub access to the `codewith1024` organization.
+- Anaconda or Miniconda.
+- Google Chrome.
+- DingTalk internal app credentials if file push is enabled.
+- Merchant backend accounts already logged in inside the Chrome profile used by automation.
+
+The current shared Python environment is:
+
+```powershell
+conda activate qnh-playwright
+```
+
+## 2. Clone Repositories
+
+Use the same parent directory for both repositories:
+
+```powershell
+New-Item -ItemType Directory -Force C:\SpanAI-Automation
+Set-Location C:\SpanAI-Automation
+
+gh repo clone codewith1024/RPA-automation-platform automation-platform
+gh repo clone codewith1024/RPA-playwright-automations playwright-automations
+```
+
+If GitHub CLI is not available, clone with HTTPS:
+
+```powershell
+git clone https://github.com/codewith1024/RPA-automation-platform.git automation-platform
+git clone https://github.com/codewith1024/RPA-playwright-automations.git playwright-automations
+```
+
+## 3. Install Dependencies
+
+Activate the conda environment:
+
+```powershell
+conda activate qnh-playwright
+```
+
+Install platform dependencies:
+
+```powershell
+Set-Location C:\SpanAI-Automation\automation-platform
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+Install finance automation dependencies:
+
+```powershell
+Set-Location C:\SpanAI-Automation\playwright-automations\packages\finance-processing
+python -m pip install -r requirements.txt
+```
+
+## 4. Configure Local Environment
+
+Create a local file that is not committed to Git:
+
+```powershell
+Set-Location C:\SpanAI-Automation\automation-platform
+Copy-Item .\env.example.ps1 .\.env.local.ps1
+```
+
+Edit `.env.local.ps1`:
+
+```powershell
+$env:SPANAI_PYTHON = "<absolute-path-to-qnh-playwright-python.exe>"
+$env:SPANAI_SCRIPT_REPO = "C:\SpanAI-Automation\playwright-automations"
+$env:SPANAI_FINANCE_OUTPUT_DIR = "C:\SpanAI-Automation\finance-outputs"
+$env:SPANAI_CDP_ENDPOINT = "http://127.0.0.1:9224"
+$env:SPANAI_MAX_PARALLEL_RUNS = "2"
+$env:SPANAI_START_SCHEDULER = "0"
+
+$env:SPANAI_DINGTALK_ENABLED = "1"
+$env:SPANAI_DINGTALK_CLIENT_ID = "<dingtalk-client-id>"
+$env:SPANAI_DINGTALK_CLIENT_SECRET = "<dingtalk-client-secret>"
+$env:SPANAI_DINGTALK_CHAT_ID = "<target-group-chat-id>"
+```
+
+Keep DingTalk secrets and group identifiers only in `.env.local.ps1` or machine-level environment variables. Do not commit them.
+
+To find the Python path for the conda environment:
+
+```powershell
+conda run -n qnh-playwright python -c "import sys; print(sys.executable)"
+```
+
+## 5. Start Chrome CDP
+
+The automation connects to Chrome through CDP at `http://127.0.0.1:9224`.
+
+Recommended stable automation profile:
+
+```powershell
+Set-Location C:\SpanAI-Automation\playwright-automations\packages\finance-processing
+.\scripts\launch_chrome_cdp.ps1
+```
+
+If this opens a new Chrome profile, log in once to:
+
+- Taobao Flash merchant backend.
+- JD Seconds merchant backend.
+- Douyin Laike merchant backend.
+
+The login state remains in that local Chrome profile unless the profile is deleted or the platform forces a logout.
+
+If you need to reuse an already logged-in default Chrome profile, close all Chrome windows first, then start Chrome with remote debugging. Keep this command in a local note, not in committed documentation with machine-specific paths:
+
+```powershell
+Start-Process -FilePath "$Env:ProgramFiles\Google\Chrome\Application\chrome.exe" -ArgumentList @(
+  "--remote-debugging-address=127.0.0.1",
+  "--remote-debugging-port=9224",
+  "--user-data-dir=$Env:LOCALAPPDATA\Google\Chrome\User Data",
+  "--profile-directory=Default",
+  "about:blank"
+)
+```
+
+## 6. Start The Platform
+
+In a new PowerShell session:
+
+```powershell
+Set-Location C:\SpanAI-Automation\automation-platform
+. .\.env.local.ps1
+.\scripts\run_server.ps1
+```
+
+Open:
+
+```text
+http://127.0.0.1:8000/dashboard
+```
+
+Useful pages:
+
+- `/dashboard`: operational overview.
+- `/jobs`: job catalog.
+- `/runs`: run history.
+- `/environment`: Chrome CDP, conda, output path, and worker checks.
+- `/artifacts`: generated files and delivery outputs.
+
+## 7. Run Finance Export
+
+From the web UI:
+
+1. Open `/jobs`.
+2. Open `finance-weekly-export`.
+3. Click the run action.
+4. Watch the run in `/runs`.
+
+From PowerShell:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/jobs/finance-weekly-export/run
+```
+
+The script always uses the previous complete Monday-to-Sunday week unless an explicit `--week-start` is passed to the finance script. For example, a manual run on Wednesday 2026-05-27 still exports 2026-05-18 to 2026-05-24.
+
+Final files are generated under:
+
+```text
+%SPANAI_FINANCE_OUTPUT_DIR%\exports\<week-start>_<week-end>
+```
+
+When DingTalk is configured, the platform pushes the three final files to the configured group after the run succeeds.
+
+## 8. Enable Monday Schedule
+
+The job registry is in:
+
+```text
+..\playwright-automations\registry\finance-weekly-export.yaml
+```
+
+Current schedule:
+
+```yaml
+schedule:
+  type: weekly
+  day_of_week: monday
+  time: "09:00"
+```
+
+To enable scheduler startup:
+
+```powershell
+$env:SPANAI_START_SCHEDULER = "1"
+.\scripts\run_server.ps1
+```
+
+The platform timezone defaults to `Asia/Shanghai`.
+
+## 9. Run Tests
+
+Platform tests:
+
+```powershell
+Set-Location C:\SpanAI-Automation\automation-platform
+. .\.env.local.ps1
+.\scripts\run_tests.ps1
+```
+
+Finance package tests:
+
+```powershell
+Set-Location C:\SpanAI-Automation\playwright-automations\packages\finance-processing
+conda activate qnh-playwright
+python -m pytest -q
+```
+
+## 10. Update Code
+
+Pull both repositories before operating:
+
+```powershell
+Set-Location C:\SpanAI-Automation\automation-platform
+git pull
+
+Set-Location C:\SpanAI-Automation\playwright-automations
+git pull
+```
+
+Reinstall dependencies after `requirements.txt` changes:
+
+```powershell
+Set-Location C:\SpanAI-Automation\automation-platform
+python -m pip install -r requirements.txt
+
+Set-Location C:\SpanAI-Automation\playwright-automations\packages\finance-processing
+python -m pip install -r requirements.txt
+```
+
+## 11. Troubleshooting
+
+- `/environment` shows Chrome CDP failed: restart Chrome with CDP on port `9224`.
+- Merchant page asks for login: open the Chrome CDP profile manually and log in again.
+- DingTalk push fails: verify `SPANAI_DINGTALK_CLIENT_ID`, `SPANAI_DINGTALK_CLIENT_SECRET`, and `SPANAI_DINGTALK_CHAT_ID`.
+- Douyin says too many pending files: the script now clears old export records before exporting; rerun after the cleanup step finishes.
+- Parallel jobs block each other: check resource locks in each registry YAML. Jobs sharing the same Chrome profile or account intentionally run one at a time.
+- Output directory permission fails: create the directory manually and confirm the current Windows user can write to it.
