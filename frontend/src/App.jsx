@@ -592,108 +592,147 @@ function Settings() {
         </button>
       </PageHeader>
       <div className="page-content">
-        <section className="settings-grid">
-          <div className="card">
-            <SectionTitle icon={<Send size={20} />} title="交付通道" />
-            <div className="channel-list">
-              {channels.map((channel) => (
-                <div className="channel-row" key={channel.key}>
-                  <div>
-                    <strong>{channel.name}</strong>
-                    <span>{channel.summary}</span>
-                  </div>
-                  <StatusBadge status={channel.status} label={channel.status === 'configured' ? '已配置' : '待配置'} />
-                </div>
-              ))}
-            </div>
-          </div>
+        <div style={{display: 'flex', gap: 24, alignItems: 'flex-start'}}>
 
-          <div className="card">
-            <SectionTitle icon={<Send size={20} />} title="交付目标配置" />
-            <div className="form-grid">
-              <label>
-                <span>目标标识</span>
-                <input value={targetForm.id} onChange={(event) => setTargetForm({ ...targetForm, id: event.target.value })} />
-              </label>
-              <label>
-                <span>显示名称</span>
-                <input value={targetForm.name} onChange={(event) => setTargetForm({ ...targetForm, name: event.target.value })} />
-              </label>
-              <label>
-                <span>应用 Client ID</span>
-                <input value={targetForm.app_key} onChange={(event) => setTargetForm({ ...targetForm, app_key: event.target.value })} placeholder="用于文件上传和群消息发送" />
-              </label>
-              <label>
-                <span>应用密钥</span>
-                <input type="password" value={targetForm.app_secret} onChange={(event) => setTargetForm({ ...targetForm, app_secret: event.target.value })} placeholder="留空则保留已保存密钥" />
-              </label>
-              <label>
-                <span>群聊 chatId</span>
-                <input type="password" value={targetForm.chat_id} onChange={(event) => setTargetForm({ ...targetForm, chat_id: event.target.value })} placeholder="留空则保留已保存群聊" />
-              </label>
-              <label>
-                <span>机器人编码</span>
-                <input value={targetForm.robot_code} onChange={(event) => setTargetForm({ ...targetForm, robot_code: event.target.value })} placeholder="可选" />
-              </label>
-              <label className="wide-field">
-                <span>会话标识</span>
-                <input type="password" value={targetForm.open_conversation_id} onChange={(event) => setTargetForm({ ...targetForm, open_conversation_id: event.target.value })} placeholder="可选，留空则保留已保存会话" />
-              </label>
-            </div>
-            <button className="btn btn-primary" onClick={saveTarget}>保存交付目标</button>
-          </div>
-
-          <div className="card">
-            <SectionTitle icon={<FolderTree size={20} />} title="任务交付配置" />
-            <div className="form-grid">
-              <label>
-                <span>自动化任务</span>
-                <select value={jobBinding.job_id} onChange={(event) => setJobBinding({ ...jobBinding, job_id: event.target.value })}>
-                  {(settingsData?.jobs || []).map((job) => (
-                    <option key={job.id} value={job.id}>{job.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>交付目标</span>
-                <select value={jobBinding.target_id} onChange={(event) => setJobBinding({ ...jobBinding, target_id: event.target.value })}>
-                  <option value="">不自动交付</option>
-                  {(settingsData?.delivery_targets || []).map((target) => (
-                    <option key={target.id} value={target.id}>{target.name}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <button className="btn btn-primary" onClick={saveJobBinding}>保存任务交付关系</button>
-          </div>
-
-          <div className="card">
-            <SectionTitle icon={<Activity size={20} />} title="运行能力" />
-            <div className="assurance-list">
-              <AssuranceItem label="自动化任务" value={overview?.metrics?.jobs ?? 0} />
-              <AssuranceItem label="可运行任务" value={overview?.metrics?.enabled_jobs ?? 0} />
-              <AssuranceItem label="并行处理能力" value={overview?.metrics?.max_parallel_runs ?? 0} />
-            </div>
-          </div>
-
-          <div className="card">
-            <SectionTitle icon={<ShieldAlert size={20} />} title="登录环境" />
-            <div className="channel-row">
-              <div>
-                <strong>自动化专用浏览器</strong>
-                <span>系统会自动打开独立的自动化登录环境，财务三端账号登录一次后可长期复用。</span>
+          <div style={{flex: 2, display: 'flex', flexDirection: 'column', gap: 24}}>
+            <div className="settings-card">
+              <div className="settings-header">
+                <SectionTitle icon={<Send size={20} />} title="交付目标配置" />
               </div>
-              <StatusBadge status="success" label="专用环境" />
+              <div className="settings-body">
+                <div className="form-grid">
+                  <label>
+                    <span>目标标识</span>
+                    <input value={targetForm.id} onChange={(event) => setTargetForm({ ...targetForm, id: event.target.value })} />
+                  </label>
+                  <label>
+                    <span>显示名称</span>
+                    <input value={targetForm.name} onChange={(event) => setTargetForm({ ...targetForm, name: event.target.value })} />
+                  </label>
+                  <label>
+                    <span>应用 Client ID</span>
+                    <input value={targetForm.app_key} onChange={(event) => setTargetForm({ ...targetForm, app_key: event.target.value })} placeholder="用于文件上传和群消息发送" />
+                  </label>
+                  <label>
+                    <span>应用密钥</span>
+                    <input type="password" value={targetForm.app_secret} onChange={(event) => setTargetForm({ ...targetForm, app_secret: event.target.value })} placeholder="留空则保留已保存密钥" />
+                  </label>
+                  <label>
+                    <span>群聊 chatId</span>
+                    <input type="password" value={targetForm.chat_id} onChange={(event) => setTargetForm({ ...targetForm, chat_id: event.target.value })} placeholder="留空则保留已保存群聊" />
+                  </label>
+                  <label>
+                    <span>机器人编码</span>
+                    <input value={targetForm.robot_code} onChange={(event) => setTargetForm({ ...targetForm, robot_code: event.target.value })} placeholder="可选" />
+                  </label>
+                  <label className="wide-field">
+                    <span>会话标识</span>
+                    <input type="password" value={targetForm.open_conversation_id} onChange={(event) => setTargetForm({ ...targetForm, open_conversation_id: event.target.value })} placeholder="可选，留空则保留已保存会话" />
+                  </label>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: 8 }}>
+                  <button className="btn btn-primary" onClick={saveTarget}>保存交付目标</button>
+                </div>
+              </div>
             </div>
-            <button className="btn btn-outline" onClick={saveBrowserProfile}>保存为自动化登录环境</button>
+
+            <div className="settings-card">
+              <div className="settings-header">
+                <SectionTitle icon={<FolderTree size={20} />} title="任务交付配置" />
+              </div>
+              <div className="settings-body">
+                <div className="form-grid">
+                  <label>
+                    <span>自动化任务</span>
+                    <select value={jobBinding.job_id} onChange={(event) => setJobBinding({ ...jobBinding, job_id: event.target.value })}>
+                      {(settingsData?.jobs || []).map((job) => (
+                        <option key={job.id} value={job.id}>{job.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <span>交付目标</span>
+                    <select value={jobBinding.target_id} onChange={(event) => setJobBinding({ ...jobBinding, target_id: event.target.value })}>
+                      <option value="">不自动交付</option>
+                      {(settingsData?.delivery_targets || []).map((target) => (
+                        <option key={target.id} value={target.id}>{target.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: 8 }}>
+                  <button className="btn btn-primary" onClick={saveJobBinding}>保存任务交付关系</button>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="card warning-card">
-            <SectionTitle icon={<ShieldAlert size={20} />} title="执行记录管理" />
-            <p className="body-copy">清空后只移除平台执行记录，不会删除历史导出的业务文件。</p>
-            <button className="btn btn-danger" onClick={clearRuns}>清空执行记录</button>
+          <div style={{flex: 1, display: 'flex', flexDirection: 'column', gap: 24}}>
+
+            <div className="settings-card">
+              <div className="settings-header">
+                <SectionTitle icon={<Activity size={20} />} title="运行能力" />
+              </div>
+              <div className="settings-body">
+                <div className="assurance-list">
+                  <AssuranceItem label="自动化任务" value={overview?.metrics?.jobs ?? 0} />
+                  <AssuranceItem label="可运行任务" value={overview?.metrics?.enabled_jobs ?? 0} />
+                  <AssuranceItem label="并行处理能力" value={overview?.metrics?.max_parallel_runs ?? 0} />
+                </div>
+              </div>
+            </div>
+
+            <div className="settings-card">
+              <div className="settings-header">
+                <SectionTitle icon={<Send size={20} />} title="交付通道" />
+              </div>
+              <div className="settings-body">
+                <div className="channel-list">
+                  {channels.map((channel) => (
+                    <div className="channel-row" key={channel.key}>
+                      <div>
+                        <strong>{channel.name}</strong>
+                        <span>{channel.summary}</span>
+                      </div>
+                      <StatusBadge status={channel.status} label={channel.status === 'configured' ? '已配置' : '待配置'} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="settings-card">
+              <div className="settings-header">
+                <SectionTitle icon={<ShieldAlert size={20} />} title="登录环境" />
+              </div>
+              <div className="settings-body">
+                <div className="channel-row">
+                  <div>
+                    <strong>自动化专用浏览器</strong>
+                    <span>系统会自动打开独立的自动化登录环境，财务三端账号登录一次后可长期复用。</span>
+                  </div>
+                  <StatusBadge status="success" label="专用环境" />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: 8 }}>
+                  <button className="btn btn-outline" onClick={saveBrowserProfile}>保存为自动化登录环境</button>
+                </div>
+              </div>
+            </div>
+
+            <div className="settings-card settings-danger">
+              <div className="settings-header">
+                <SectionTitle icon={<ShieldAlert size={20} color="#ef4444" />} title="执行记录管理" />
+              </div>
+              <div className="settings-body">
+                <p className="body-copy">清空后只移除平台执行记录，不会删除历史导出的业务文件。</p>
+                <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: 8 }}>
+                  <button className="btn btn-danger" onClick={clearRuns}>清空执行记录</button>
+                </div>
+              </div>
+            </div>
+
           </div>
-        </section>
+        </div>
       </div>
     </>
   )
