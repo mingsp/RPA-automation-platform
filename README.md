@@ -39,6 +39,15 @@ Install platform-only dependencies:
 $env:SPANAI_PYTHON -m pip install -r requirements.txt
 ```
 
+Install and build the React frontend:
+
+```powershell
+Set-Location frontend
+npm install
+npm run build
+Set-Location ..
+```
+
 Start the local web app:
 
 ```powershell
@@ -48,16 +57,37 @@ Start the local web app:
 Open:
 
 ```text
-http://127.0.0.1:8000/dashboard
+http://127.0.0.1:8000/
 ```
 
 ## Platform Surfaces
 
-- `/dashboard`: operations overview for job count, queue depth, worker pool, resource locks, recent runs, and recent artifacts.
-- `/jobs`: reusable job catalog. New finance, realtime, T-1, or non-Playwright automations appear here after adding a registry YAML file.
-- `/runs`: execution history with status, return code, timestamps, logs, manifest, and artifacts.
+- `/`: React operations overview for automation count, running jobs, business directories, recent runs, and files.
+- `/apps`: business automation catalog grouped as business directory, task group, and task. New finance, realtime, T-1, or non-Playwright automations appear here after adding a registry YAML file.
+- `/runs`: execution history with status, timestamps, business period, logs, manifest, and artifacts.
 - `/artifacts`: artifact center for generated files and DingTalk delivery outputs.
-- `/environment`: local machine checks such as Chrome CDP availability.
+- `/settings`: delivery channels, browser login environment, and platform operating status.
+
+## Automation Directory
+
+Each registered automation should declare a business `category`, optional `folder`, and business-facing `description`. The platform turns these fields into the directory view, so future migrations can be added by extending the registry instead of redesigning the pages.
+
+Current reserved directories:
+
+- `finance`: finance bills, reconciliation, settlement, and file delivery.
+- `realtime`: real-time operations data.
+- `t1`: previous-business-day reports and review data.
+
+## Delivery Routing
+
+The platform supports task-level delivery routing. Each automation can declare a non-secret `delivery_target` id, while the real DingTalk app credentials and group identifiers live only in ignored local configuration:
+
+```text
+data/platform_config.json
+.env.local.ps1
+```
+
+Use `/settings` to add or update delivery targets, bind a task to a target, save the dedicated automation browser environment, and clear local execution records.
 
 ## Environment Variables
 
@@ -69,6 +99,7 @@ http://127.0.0.1:8000/dashboard
 - `SPANAI_MAX_PARALLEL_RUNS`: max local worker slots for running jobs in parallel. Defaults to `2`.
 - `SPANAI_START_SCHEDULER`: set to `1` to enable scheduler startup. It is disabled by default while finance scripts are still being verified manually.
 - `SPANAI_TIMEZONE`: defaults to `Asia/Shanghai`.
+- `SPANAI_DOUYIN_GROUP_ID`: Douyin Laike merchant group id used by the finance export URL. Keep this out of Git.
 - `SPANAI_DINGTALK_ENABLED`: set to `1` to enable DingTalk file delivery when all credentials are present.
 - `SPANAI_DINGTALK_CLIENT_ID`: DingTalk internal app Client ID/AppKey.
 - `SPANAI_DINGTALK_CLIENT_SECRET`: DingTalk internal app Client Secret/AppSecret. Keep this out of Git.

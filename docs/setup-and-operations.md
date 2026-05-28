@@ -25,8 +25,9 @@ conda activate qnh-playwright
 Use the same parent directory for both repositories:
 
 ```powershell
-New-Item -ItemType Directory -Force C:\SpanAI-Automation
-Set-Location C:\SpanAI-Automation
+$env:SPANAI_HOME = "<spanai-automation-workspace>"
+New-Item -ItemType Directory -Force $env:SPANAI_HOME
+Set-Location $env:SPANAI_HOME
 
 gh repo clone codewith1024/RPA-automation-platform automation-platform
 gh repo clone codewith1024/RPA-playwright-automations playwright-automations
@@ -50,7 +51,7 @@ conda activate qnh-playwright
 Install platform dependencies:
 
 ```powershell
-Set-Location C:\SpanAI-Automation\automation-platform
+Set-Location (Join-Path $env:SPANAI_HOME "automation-platform")
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
@@ -58,7 +59,7 @@ python -m pip install -r requirements.txt
 Install finance automation dependencies:
 
 ```powershell
-Set-Location C:\SpanAI-Automation\playwright-automations\packages\finance-processing
+Set-Location (Join-Path $env:SPANAI_HOME "playwright-automations\packages\finance-processing")
 python -m pip install -r requirements.txt
 ```
 
@@ -67,7 +68,7 @@ python -m pip install -r requirements.txt
 Create a local file that is not committed to Git:
 
 ```powershell
-Set-Location C:\SpanAI-Automation\automation-platform
+Set-Location (Join-Path $env:SPANAI_HOME "automation-platform")
 Copy-Item .\env.example.ps1 .\.env.local.ps1
 ```
 
@@ -75,11 +76,12 @@ Edit `.env.local.ps1`:
 
 ```powershell
 $env:SPANAI_PYTHON = "<absolute-path-to-qnh-playwright-python.exe>"
-$env:SPANAI_SCRIPT_REPO = "C:\SpanAI-Automation\playwright-automations"
-$env:SPANAI_FINANCE_OUTPUT_DIR = "C:\SpanAI-Automation\finance-outputs"
+$env:SPANAI_SCRIPT_REPO = Join-Path $env:SPANAI_HOME "playwright-automations"
+$env:SPANAI_FINANCE_OUTPUT_DIR = Join-Path $env:SPANAI_HOME "finance-outputs"
 $env:SPANAI_CDP_ENDPOINT = "http://127.0.0.1:9224"
 $env:SPANAI_MAX_PARALLEL_RUNS = "2"
 $env:SPANAI_START_SCHEDULER = "0"
+$env:SPANAI_DOUYIN_GROUP_ID = "<douyin-laike-group-id>"
 
 $env:SPANAI_DINGTALK_ENABLED = "1"
 $env:SPANAI_DINGTALK_CLIENT_ID = "<dingtalk-client-id>"
@@ -95,14 +97,14 @@ To find the Python path for the conda environment:
 conda run -n qnh-playwright python -c "import sys; print(sys.executable)"
 ```
 
-## 5. Start Chrome CDP
+## 5. Browser Login Environment
 
-The automation connects to Chrome through CDP at `http://127.0.0.1:9224`.
+Finance automation uses a dedicated logged-in Chrome profile. When a task starts, the finance runner checks the browser automation endpoint first. If it is not available, it starts Chrome automatically with the dedicated automation profile and then continues the collection.
 
-Recommended stable automation profile:
+For script debugging, you can still start a reusable automation profile manually:
 
 ```powershell
-Set-Location C:\SpanAI-Automation\playwright-automations\packages\finance-processing
+Set-Location (Join-Path $env:SPANAI_HOME "playwright-automations\packages\finance-processing")
 .\scripts\launch_chrome_cdp.ps1
 ```
 
@@ -114,16 +116,13 @@ If this opens a new Chrome profile, log in once to:
 
 The login state remains in that local Chrome profile unless the profile is deleted or the platform forces a logout.
 
-If you need to reuse an already logged-in default Chrome profile, close all Chrome windows first, then start Chrome with remote debugging. Keep this command in a local note, not in committed documentation with machine-specific paths:
+If a Chrome window is already using the same automation profile and the automation endpoint cannot be opened, close that Chrome window and run the task again.
+
+Optional local overrides can be placed in `.env.local.ps1`:
 
 ```powershell
-Start-Process -FilePath "$Env:ProgramFiles\Google\Chrome\Application\chrome.exe" -ArgumentList @(
-  "--remote-debugging-address=127.0.0.1",
-  "--remote-debugging-port=9224",
-  "--user-data-dir=$Env:LOCALAPPDATA\Google\Chrome\User Data",
-  "--profile-directory=Default",
-  "about:blank"
-)
+$env:SPANAI_CHROME_EXECUTABLE = "<path-to-chrome.exe>"
+$env:SPANAI_CHROME_USER_DATA_DIR = "<dedicated-automation-chrome-profile-dir>"
 ```
 
 ## 6. Start The Platform
@@ -131,7 +130,7 @@ Start-Process -FilePath "$Env:ProgramFiles\Google\Chrome\Application\chrome.exe"
 In a new PowerShell session:
 
 ```powershell
-Set-Location C:\SpanAI-Automation\automation-platform
+Set-Location (Join-Path $env:SPANAI_HOME "automation-platform")
 . .\.env.local.ps1
 .\scripts\run_server.ps1
 ```
@@ -206,7 +205,7 @@ The platform timezone defaults to `Asia/Shanghai`.
 Platform tests:
 
 ```powershell
-Set-Location C:\SpanAI-Automation\automation-platform
+Set-Location (Join-Path $env:SPANAI_HOME "automation-platform")
 . .\.env.local.ps1
 .\scripts\run_tests.ps1
 ```
@@ -214,7 +213,7 @@ Set-Location C:\SpanAI-Automation\automation-platform
 Finance package tests:
 
 ```powershell
-Set-Location C:\SpanAI-Automation\playwright-automations\packages\finance-processing
+Set-Location (Join-Path $env:SPANAI_HOME "playwright-automations\packages\finance-processing")
 conda activate qnh-playwright
 python -m pytest -q
 ```
@@ -224,27 +223,27 @@ python -m pytest -q
 Pull both repositories before operating:
 
 ```powershell
-Set-Location C:\SpanAI-Automation\automation-platform
+Set-Location (Join-Path $env:SPANAI_HOME "automation-platform")
 git pull
 
-Set-Location C:\SpanAI-Automation\playwright-automations
+Set-Location (Join-Path $env:SPANAI_HOME "playwright-automations")
 git pull
 ```
 
 Reinstall dependencies after `requirements.txt` changes:
 
 ```powershell
-Set-Location C:\SpanAI-Automation\automation-platform
+Set-Location (Join-Path $env:SPANAI_HOME "automation-platform")
 python -m pip install -r requirements.txt
 
-Set-Location C:\SpanAI-Automation\playwright-automations\packages\finance-processing
+Set-Location (Join-Path $env:SPANAI_HOME "playwright-automations\packages\finance-processing")
 python -m pip install -r requirements.txt
 ```
 
 ## 11. Troubleshooting
 
-- `/environment` shows Chrome CDP failed: restart Chrome with CDP on port `9224`.
-- Merchant page asks for login: open the Chrome CDP profile manually and log in again.
+- Browser connection fails: close Chrome windows that use the same automation profile, then rerun the task.
+- Merchant page asks for login: open the automation Chrome profile and log in again.
 - DingTalk push fails: verify `SPANAI_DINGTALK_CLIENT_ID`, `SPANAI_DINGTALK_CLIENT_SECRET`, and `SPANAI_DINGTALK_CHAT_ID`.
 - Douyin says too many pending files: the script now clears old export records before exporting; rerun after the cleanup step finishes.
 - Parallel jobs block each other: check resource locks in each registry YAML. Jobs sharing the same Chrome profile or account intentionally run one at a time.

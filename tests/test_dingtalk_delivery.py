@@ -100,6 +100,39 @@ def test_dingtalk_delivery_can_send_file_to_chat_id_without_robot_code(tmp_path)
     assert receipts[0].external_id == "message-id"
 
 
+def test_dingtalk_delivery_prefers_chat_id_when_both_targets_exist(tmp_path):
+    artifact = tmp_path / "taobao.xlsx"
+    artifact.write_bytes(b"fake workbook")
+    settings = DingtalkSettings(
+        app_key="app-key",
+        app_secret="app-secret",
+        robot_code="robot-code",
+        open_conversation_id="conversation-id",
+        chat_id="legacy-chat-id",
+    )
+    paths: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        if request.url.path == "/v1.0/oauth2/accessToken":
+            return httpx.Response(200, json={"accessToken": "access-token", "expireIn": 7200})
+        if request.url.path == "/media/upload":
+            return httpx.Response(200, json={"errcode": 0, "errmsg": "ok", "media_id": "@media"})
+        if request.url.path == "/chat/send":
+            payload = json.loads(request.content)
+            assert payload["chatid"] == "legacy-chat-id"
+            return httpx.Response(200, json={"errcode": 0, "errmsg": "ok", "messageId": "message-id"})
+        raise AssertionError(f"Unexpected request: {request.url}")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    delivery = DingtalkFileDelivery(settings, http_client=client)
+
+    receipts = delivery.deliver_files([artifact])
+
+    assert "/v1.0/robot/groupMessages/send" not in paths
+    assert receipts[0].external_id == "message-id"
+
+
 def test_dingtalk_delivery_raises_clear_error_when_upload_fails(tmp_path):
     artifact = tmp_path / "taobao.xlsx"
     artifact.write_bytes(b"fake workbook")
@@ -134,4 +167,18 @@ def test_dingtalk_delivery_includes_response_body_for_http_errors(tmp_path):
     delivery = DingtalkFileDelivery(make_settings(), http_client=client)
 
     with pytest.raises(DingtalkDeliveryError, match="invalid.openConversationId"):
+        delivery.deliver_files([artifact])
+
+
+def test_dingtalk_delivery_wraps_network_errors_with_action(tmp_path):
+    artifact = tmp_path / "taobao.xlsx"
+    artifact.write_bytes(b"fake workbook")
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        raise OSError(0, "Error")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    delivery = DingtalkFileDelivery(make_settings(), http_client=client)
+
+    with pytest.raises(DingtalkDeliveryError, match="get DingTalk access token"):
         delivery.deliver_files([artifact])

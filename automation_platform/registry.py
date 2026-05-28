@@ -51,6 +51,9 @@ class AutomationJob:
     source_file: Path
     script_repo: Path
     resources: tuple[str, ...] = ()
+    folder: str | None = None
+    description: str | None = None
+    delivery_target: str | None = None
 
     @property
     def resolved_working_directory(self) -> Path:
@@ -128,6 +131,9 @@ def _load_job_file(path: Path, script_repo: Path) -> AutomationJob:
         source_file=path,
         script_repo=script_repo,
         resources=_string_tuple(payload.get("resources", []), path.name, "resources"),
+        folder=_optional_str(payload.get("folder")),
+        description=_optional_str(payload.get("description")),
+        delivery_target=_optional_str(payload.get("delivery_target")),
     )
 
 

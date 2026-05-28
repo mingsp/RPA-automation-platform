@@ -15,6 +15,9 @@ def write_finance_registry(script_repo: Path) -> None:
 id: finance-weekly-export
 name: 财务周数据导出
 category: finance
+folder: weekly-billing
+description: 每周采集淘宝闪购、京东秒送、抖音来客上一周账单，并完成财务文件交付。
+delivery_target: finance-test-dingtalk
 owner: 财务自动化
 enabled: true
 schedule:
@@ -68,87 +71,82 @@ def make_client(tmp_path):
     return TestClient(app), runner
 
 
-def test_jobs_page_lists_registered_finance_job(tmp_path):
-    client, _runner = make_client(tmp_path)
-
-    response = client.get("/jobs")
-
-    assert response.status_code == 200
-    assert "财务周数据导出" in response.text
-    assert "自动化目录" in response.text
-    assert "财务数据" in response.text
-    assert "运行安排" in response.text
-    assert "文件交付" in response.text
-    assert "运行时" not in response.text
-    assert "资源锁" not in response.text
-    assert "chrome-profile:default" not in response.text
-
-
-def test_dashboard_page_shows_platform_summary(tmp_path):
-    client, _runner = make_client(tmp_path)
-
-    response = client.get("/dashboard")
-
-    assert response.status_code == 200
-    assert "工作台" in response.text
-    assert "自动化任务" in response.text
-    assert "可运行任务" in response.text
-    assert "异常记录" in response.text
-    assert "文件结果" in response.text
-    assert "运行保障" in response.text
-    assert "文件交付" in response.text
-    assert "财务数据" in response.text
-    assert "Worker 池" not in response.text
-    assert "资源锁" not in response.text
-
-
-def test_api_jobs_returns_registered_jobs(tmp_path):
-    client, _runner = make_client(tmp_path)
-
-    response = client.get("/api/jobs")
-
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["jobs"][0]["id"] == "finance-weekly-export"
-    assert payload["jobs"][0]["schedule"]["day_of_week"] == "monday"
-
-
-def test_api_overview_returns_platform_planes(tmp_path):
+def test_api_overview_returns_directory_model_for_frontend(tmp_path):
     client, _runner = make_client(tmp_path)
 
     response = client.get("/api/overview")
 
     assert response.status_code == 200
     payload = response.json()
-    assert [plane["key"] for plane in payload["planes"]] == ["control", "execution", "artifact", "delivery"]
     assert payload["metrics"]["jobs"] == 1
-    assert payload["integrations"][0]["name"] == "钉钉"
-    assert payload["integrations"][0]["status"] == "not_configured"
+    assert [plane["key"] for plane in payload["planes"]] == ["control", "execution", "artifact", "delivery"]
+    assert payload["automation_directories"][0]["name"] == "财务数据"
+    assert payload["automation_directories"][0]["folders"][0]["name"] == "周账单采集"
+    assert payload["automation_directories"][0]["folders"][0]["jobs"][0]["name"] == "财务周数据导出"
+    assert payload["automation_directories"][1]["name"] == "实时数据"
+    assert payload["automation_directories"][2]["name"] == "T-1 数据"
 
 
-def test_integrations_page_shows_configured_dingtalk_channel(tmp_path):
-    script_repo = tmp_path / "playwright-automations"
-    write_finance_registry(script_repo)
-    from automation_platform.settings import DingtalkSettings
+def test_api_jobs_returns_business_fields_for_catalog(tmp_path):
+    client, _runner = make_client(tmp_path)
 
-    settings = Settings(
-        script_repo=script_repo,
-        data_dir=tmp_path / "data",
-        start_scheduler=False,
-        dingtalk=DingtalkSettings(
-            app_key="client-id",
-            app_secret="secret",
-            robot_code="robot-code",
-            open_conversation_id="conversation-id",
-        ),
-    )
-
-    client = TestClient(create_app(settings=settings, runner=FakeRunner()))
-
-    response = client.get("/integrations")
+    response = client.get("/api/jobs")
 
     assert response.status_code == 200
-    assert "已配置" in response.text
+    job = response.json()["jobs"][0]
+    assert job["id"] == "finance-weekly-export"
+    assert job["name"] == "财务周数据导出"
+    assert job["domain"] == "财务数据"
+    assert job["folder"] == "weekly-billing"
+    assert job["folder_label"] == "周账单采集"
+    assert job["delivery_target"] == "finance-test-dingtalk"
+    assert job["schedule_label"] == "每周一 09:00"
+    assert "淘宝闪购" in job["description"]
+
+
+def test_api_settings_can_manage_delivery_targets_and_clear_runs(tmp_path):
+    client, _runner = make_client(tmp_path)
+    client.post("/api/jobs/finance-weekly-export/run")
+
+    target_response = client.post(
+        "/api/settings/delivery-targets",
+        json={
+            "id": "finance-test-dingtalk",
+            "name": "财务测试群",
+            "type": "dingtalk",
+            "app_key": "client-id",
+            "app_secret": "secret",
+            "chat_id": "chat-id",
+        },
+    )
+    binding_response = client.post(
+        "/api/settings/job-delivery",
+        json={"job_id": "finance-weekly-export", "target_id": "finance-test-dingtalk"},
+    )
+    settings_response = client.get("/api/settings")
+    clear_response = client.post("/api/settings/clear-runs")
+    runs_response = client.get("/api/runs")
+
+    assert target_response.status_code == 200
+    assert target_response.json()["target"]["app_secret_set"] is True
+    assert "app_secret" not in target_response.json()["target"]
+    assert binding_response.status_code == 200
+    assert settings_response.json()["delivery_targets"][0]["name"] == "财务测试群"
+    assert settings_response.json()["job_delivery_targets"]["finance-weekly-export"]["target_name"] == "财务测试群"
+    assert clear_response.json()["cleared"] == 1
+    assert runs_response.json()["runs"] == []
+
+
+def test_api_job_detail_returns_runs_for_one_job(tmp_path):
+    client, _runner = make_client(tmp_path)
+    client.post("/api/jobs/finance-weekly-export/run")
+
+    response = client.get("/api/jobs/finance-weekly-export")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["job"]["id"] == "finance-weekly-export"
+    assert payload["runs"][0]["automation_name"] == "财务周数据导出"
 
 
 def test_api_run_creates_queued_run_and_invokes_runner(tmp_path):
@@ -165,19 +163,20 @@ def test_api_run_creates_queued_run_and_invokes_runner(tmp_path):
     assert runner.calls == [("finance-weekly-export", 1)]
 
 
-def test_runs_page_lists_run_history(tmp_path):
+def test_api_runs_returns_raw_runs_and_business_items(tmp_path):
     client, _runner = make_client(tmp_path)
     client.post("/api/jobs/finance-weekly-export/run")
 
-    response = client.get("/runs")
+    response = client.get("/api/runs")
 
     assert response.status_code == 200
-    assert "财务周数据导出" in response.text
-    assert "业务周期" in response.text
-    assert "#1" in response.text
+    payload = response.json()
+    assert payload["runs"][0]["job_id"] == "finance-weekly-export"
+    assert payload["items"][0]["automation_name"] == "财务周数据导出"
+    assert payload["items"][0]["status_label"] == "待运行"
 
 
-def test_artifacts_page_lists_files_generated_by_runs(tmp_path):
+def test_api_artifacts_lists_files_generated_by_runs(tmp_path):
     client, _runner = make_client(tmp_path)
     store = client.app.state.store
     run = store.create_run("finance-weekly-export")
@@ -185,53 +184,19 @@ def test_artifacts_page_lists_files_generated_by_runs(tmp_path):
     artifact.parent.mkdir()
     artifact.write_bytes(b"fake excel bytes")
     manifest = artifact.parent / "manifest.json"
-    manifest.write_text('{"status": "success"}', encoding="utf-8")
+    manifest.write_text('{"status": "success", "week_start": "2026-05-18", "week_end": "2026-05-24"}', encoding="utf-8")
     store.finish_run(run.id, status="success", return_code=0, manifest_path=manifest, artifacts=[str(artifact)])
 
-    response = client.get("/artifacts")
+    response = client.get("/api/artifacts")
 
     assert response.status_code == 200
-    assert "文件交付" in response.text
-    assert "taobao.xlsx" in response.text
-    assert "财务周数据导出" in response.text
-    assert f"/runs/{run.id}/artifacts/0/download" in response.text
+    artifact_item = response.json()["artifacts"][0]
+    assert artifact_item["name"] == "taobao.xlsx"
+    assert artifact_item["automation_name"] == "财务周数据导出"
+    assert artifact_item["business_period"] == "2026-05-18 至 2026-05-24"
 
 
-def test_integrations_page_shows_delivery_channels(tmp_path):
-    client, _runner = make_client(tmp_path)
-
-    response = client.get("/integrations")
-
-    assert response.status_code == 200
-    assert "交付通道" in response.text
-    assert "钉钉" in response.text
-    assert "待配置" in response.text
-
-
-def test_environment_page_shows_cdp_status(tmp_path, monkeypatch):
-    client, _runner = make_client(tmp_path)
-
-    def fake_check(_endpoint):
-        from automation_platform.environment import BrowserEnvironment
-
-        return BrowserEnvironment(
-            endpoint="http://127.0.0.1:9224",
-            available=True,
-            browser="Chrome/148.0.7778.179",
-            websocket_url="ws://127.0.0.1:9224/devtools/browser/id",
-            error=None,
-        )
-
-    monkeypatch.setattr("automation_platform.web.check_cdp_endpoint", fake_check)
-
-    response = client.get("/environment")
-
-    assert response.status_code == 200
-    assert "Chrome/148.0.7778.179" in response.text
-    assert "http://127.0.0.1:9224" in response.text
-
-
-def test_run_detail_links_to_log_manifest_and_artifact_downloads(tmp_path):
+def test_api_run_detail_links_to_log_manifest_and_artifact_downloads(tmp_path):
     client, _runner = make_client(tmp_path)
     store = client.app.state.store
     run = store.create_run("finance-weekly-export")
@@ -250,17 +215,15 @@ def test_run_detail_links_to_log_manifest_and_artifact_downloads(tmp_path):
         artifacts=[str(artifact)],
     )
 
-    response = client.get(f"/runs/{run.id}")
+    response = client.get(f"/api/runs/{run.id}")
 
     assert response.status_code == 200
-    assert f"/runs/{run.id}/log/download" in response.text
-    assert f"/runs/{run.id}/manifest/download" in response.text
-    assert f"/runs/{run.id}/artifacts/0/download" in response.text
-    assert "处理进度" in response.text
-    assert "排队" in response.text
-    assert "执行" in response.text
-    assert "完成" in response.text
-    assert "文件" in response.text
+    payload = response.json()
+    assert payload["item"]["automation_name"] == "财务周数据导出"
+    assert [step["label"] for step in payload["timeline"]] == ["排队", "执行", "完成", "文件"]
+    assert payload["artifacts"][0]["download_url"] == f"/runs/{run.id}/artifacts/0/download"
+    assert payload["log_download_url"] == f"/runs/{run.id}/log/download"
+    assert payload["manifest_download_url"] == f"/runs/{run.id}/manifest/download"
 
 
 def test_download_endpoints_return_recorded_files(tmp_path):
@@ -292,3 +255,28 @@ def test_download_endpoints_return_recorded_files(tmp_path):
     assert manifest_response.json() == {"status": "success"}
     assert log_response.status_code == 200
     assert "real execution log" in log_response.text
+
+
+def test_api_integrations_and_environment_are_available(tmp_path, monkeypatch):
+    client, _runner = make_client(tmp_path)
+
+    def fake_check(_endpoint):
+        from automation_platform.environment import BrowserEnvironment
+
+        return BrowserEnvironment(
+            endpoint="http://127.0.0.1:9224",
+            available=True,
+            browser="Chrome/148.0.7778.179",
+            websocket_url="ws://127.0.0.1:9224/devtools/browser/id",
+            error=None,
+        )
+
+    monkeypatch.setattr("automation_platform.web.check_cdp_endpoint", fake_check)
+
+    integrations = client.get("/api/integrations")
+    environment = client.get("/api/environment")
+
+    assert integrations.status_code == 200
+    assert integrations.json()["integrations"][0]["name"] == "钉钉"
+    assert environment.status_code == 200
+    assert environment.json()["browser"]["available"] is True

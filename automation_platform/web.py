@@ -5,9 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
+from fastapi.responses import FileResponse, RedirectResponse
 
 from .control_plane import (
     build_automation_cards,
@@ -16,13 +14,16 @@ from .control_plane import (
     build_run_items,
     category_label,
     delivery_label,
+    folder_label,
+    latest_runs_by_job,
     run_timeline,
     schedule_label,
     status_label,
 )
-from .delivery import DingtalkFileDelivery, DingtalkRunDelivery
 from .dispatcher import RunDispatcher
+from .delivery.routing import RoutedRunDelivery
 from .environment import check_cdp_endpoint
+from .platform_config import PlatformConfigStore
 from .registry import AutomationJob, load_registry
 from .runner import JobRunner
 from .scheduler import configure_scheduler
@@ -40,7 +41,8 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
     jobs = load_registry(settings.script_repo)
     jobs_by_id = {job.id: job for job in jobs}
     store = RunStore(settings.database_path)
-    delivery = _build_delivery(settings)
+    config_store = PlatformConfigStore(settings.data_dir / "platform_config.json")
+    delivery = _build_delivery(settings, config_store)
     runner = runner or JobRunner(
         script_repo=settings.script_repo,
         store=store,
@@ -63,148 +65,16 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
             dispatcher.shutdown()
 
     app = FastAPI(title="SpanAI Automation Platform", lifespan=lifespan)
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-    templates = Jinja2Templates(directory=TEMPLATE_DIR)
-    templates.env.filters["basename"] = lambda value: Path(str(value)).name
     app.state.settings = settings
     app.state.jobs = jobs
     app.state.jobs_by_id = jobs_by_id
     app.state.store = store
+    app.state.config_store = config_store
     app.state.runner = runner
     app.state.dispatcher = dispatcher
 
     if scheduler:
         app.state.scheduler = scheduler
-
-    @app.get("/", include_in_schema=False)
-    def index() -> RedirectResponse:
-        return RedirectResponse(url="/dashboard")
-
-    @app.get("/dashboard", response_class=HTMLResponse)
-    def dashboard_page(request: Request) -> HTMLResponse:
-        runs = store.list_runs()
-        artifacts = store.list_artifacts()
-        overview = build_platform_overview(jobs, runs, artifacts, settings)
-        category_counts: dict[str, int] = {}
-        for job in jobs:
-            category_counts[job.category] = category_counts.get(job.category, 0) + 1
-        latest_runs = runs[:8]
-        latest_run_items = build_run_items(latest_runs, jobs_by_id, settings)
-        latest_file_items = build_file_delivery_items(artifacts[:5], {run.id: run for run in runs}, jobs_by_id, settings)
-        return templates.TemplateResponse(
-            request,
-            "dashboard.html",
-            {
-                "stats": overview.metrics,
-                "headline_metrics": overview.headline_metrics,
-                "planes": overview.planes,
-                "business_areas": overview.business_areas,
-                "business_domains": overview.business_domains,
-                "integrations": overview.integration_channels,
-                "category_counts": category_counts,
-                "latest_runs": latest_runs,
-                "latest_run_items": latest_run_items,
-                "latest_artifacts": artifacts[:5],
-                "latest_file_items": latest_file_items,
-                "jobs_by_id": jobs_by_id,
-                "resource_names": overview.resource_names,
-            },
-        )
-
-    @app.get("/jobs", response_class=HTMLResponse)
-    def jobs_page(request: Request) -> HTMLResponse:
-        latest_runs = {
-            job.id: (store.list_runs_for_job(job.id, limit=1)[0] if store.list_runs_for_job(job.id, limit=1) else None)
-            for job in jobs
-        }
-        automation_cards = build_automation_cards(jobs, latest_runs, settings)
-        return templates.TemplateResponse(
-            request,
-            "jobs.html",
-            {"jobs": jobs, "latest_runs": latest_runs, "automation_cards": automation_cards},
-        )
-
-    @app.get("/jobs/{job_id}", response_class=HTMLResponse)
-    def job_detail(request: Request, job_id: str) -> HTMLResponse:
-        job = _job_or_404(jobs_by_id, job_id)
-        latest = store.list_runs_for_job(job.id, limit=1)
-        automation = build_automation_cards(jobs=[job], latest_runs={job.id: latest[0] if latest else None}, settings=settings)[0]
-        return templates.TemplateResponse(
-            request,
-            "job_detail.html",
-            {
-                "job": job,
-                "automation": automation,
-                "runs": build_run_items(store.list_runs_for_job(job.id), jobs_by_id, settings),
-                "schedule_label": schedule_label(job),
-                "domain_label": category_label(job.category),
-            },
-        )
-
-    @app.get("/runs", response_class=HTMLResponse)
-    def runs_page(request: Request) -> HTMLResponse:
-        runs = store.list_runs()
-        return templates.TemplateResponse(
-            request,
-            "runs.html",
-            {"runs": runs, "run_items": build_run_items(runs, jobs_by_id, settings), "jobs_by_id": jobs_by_id},
-        )
-
-    @app.get("/artifacts", response_class=HTMLResponse)
-    def artifacts_page(request: Request) -> HTMLResponse:
-        runs = store.list_runs()
-        artifacts = store.list_artifacts()
-        return templates.TemplateResponse(
-            request,
-            "artifacts.html",
-            {
-                "artifacts": artifacts,
-                "file_items": build_file_delivery_items(artifacts, {run.id: run for run in runs}, jobs_by_id, settings),
-                "jobs_by_id": jobs_by_id,
-            },
-        )
-
-    @app.get("/integrations", response_class=HTMLResponse)
-    def integrations_page(request: Request) -> HTMLResponse:
-        overview = build_platform_overview(jobs, store.list_runs(), store.list_artifacts(), settings)
-        return templates.TemplateResponse(
-            request,
-            "integrations.html",
-            {"integrations": overview.integration_channels},
-        )
-
-    @app.get("/environment", response_class=HTMLResponse)
-    def environment_page(request: Request) -> HTMLResponse:
-        browser_environment = check_cdp_endpoint(settings.cdp_endpoint)
-        return templates.TemplateResponse(
-            request,
-            "environment.html",
-            {"browser_environment": browser_environment},
-        )
-
-    @app.post("/jobs/{job_id}/run")
-    def run_job_from_page(job_id: str) -> RedirectResponse:
-        run = _queue_run(jobs_by_id, dispatcher, job_id)
-        return RedirectResponse(url=f"/runs/{run.id}", status_code=303)
-
-    @app.get("/runs/{run_id}", response_class=HTMLResponse)
-    def run_detail(request: Request, run_id: int) -> HTMLResponse:
-        run = _run_or_404(store, run_id)
-        log_text = _read_log(run.log_file)
-        run_item = build_run_items([run], jobs_by_id, settings)[0]
-        return templates.TemplateResponse(
-            request,
-            "run_detail.html",
-            {
-                "run": run,
-                "run_item": run_item,
-                "job": jobs_by_id.get(run.job_id),
-                "timeline": run_timeline(run),
-                "log_text": log_text,
-                "status_label": status_label(run.status),
-                "delivery_label": delivery_label(settings),
-            },
-        )
 
     @app.get("/runs/{run_id}/artifacts/{artifact_index}/download")
     def download_artifact(run_id: int, artifact_index: int) -> FileResponse:
@@ -230,11 +100,25 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
 
     @app.get("/api/jobs")
     def api_jobs() -> dict[str, Any]:
-        return {"jobs": [_job_to_dict(job) for job in jobs]}
+        latest_runs = latest_runs_by_job(jobs, store.list_runs())
+        cards = {card.id: card for card in build_automation_cards(jobs, latest_runs, settings)}
+        return {"jobs": [_job_to_dict(job, cards.get(job.id), config_store) for job in jobs]}
+
+    @app.get("/api/jobs/{job_id}")
+    def api_job_detail(job_id: str) -> dict[str, Any]:
+        job = _job_or_404(jobs_by_id, job_id)
+        latest = store.list_runs_for_job(job.id, limit=1)
+        card = build_automation_cards(jobs=[job], latest_runs={job.id: latest[0] if latest else None}, settings=settings)[0]
+        runs = store.list_runs_for_job(job.id)
+        return {
+            "job": _job_to_dict(job, card, config_store),
+            "runs": [item.__dict__ for item in build_run_items(runs, jobs_by_id, settings)],
+        }
 
     @app.get("/api/overview")
     def api_overview() -> dict[str, Any]:
-        return build_platform_overview(jobs, store.list_runs(), store.list_artifacts(), settings).to_dict()
+        overview = build_platform_overview(jobs, store.list_runs(), store.list_artifacts(), settings).to_dict()
+        return _apply_configured_delivery(overview, jobs, config_store, settings)
 
     @app.post("/api/jobs/{job_id}/run")
     def api_run_job(job_id: str) -> dict[str, Any]:
@@ -243,11 +127,97 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
 
     @app.get("/api/runs")
     def api_runs() -> dict[str, Any]:
-        return {"runs": [_run_to_dict(run) for run in store.list_runs()]}
+        runs = store.list_runs()
+        return {
+            "runs": [_run_to_dict(run) for run in runs],
+            "items": [item.__dict__ for item in build_run_items(runs, jobs_by_id, settings)],
+        }
 
     @app.get("/api/runs/{run_id}")
     def api_run_detail(run_id: int) -> dict[str, Any]:
-        return {"run": _run_to_dict(_run_or_404(store, run_id))}
+        run = _run_or_404(store, run_id)
+        run_item = build_run_items([run], jobs_by_id, settings)[0]
+        return {
+            "run": _run_to_dict(run),
+            "item": run_item.__dict__,
+            "timeline": [step.__dict__ for step in run_timeline(run)],
+            "artifacts": [
+                {
+                    "index": index,
+                    "name": Path(artifact).name,
+                    "download_url": f"/runs/{run.id}/artifacts/{index}/download",
+                }
+                for index, artifact in enumerate(run.artifacts or [])
+            ],
+            "log_download_url": f"/runs/{run.id}/log/download" if run.log_file else None,
+            "manifest_download_url": f"/runs/{run.id}/manifest/download" if run.manifest_path else None,
+        }
+
+    @app.get("/api/artifacts")
+    def api_artifacts() -> dict[str, Any]:
+        runs = store.list_runs()
+        artifacts = store.list_artifacts()
+        return {
+            "artifacts": [item.__dict__ for item in build_file_delivery_items(artifacts, {run.id: run for run in runs}, jobs_by_id, settings)]
+        }
+
+    @app.get("/api/integrations")
+    def api_integrations() -> dict[str, Any]:
+        overview = build_platform_overview(jobs, store.list_runs(), store.list_artifacts(), settings).to_dict()
+        overview = _apply_configured_delivery(overview, jobs, config_store, settings)
+        return {"integrations": overview["integrations"]}
+
+    @app.get("/api/environment")
+    def api_environment() -> dict[str, Any]:
+        browser_environment = check_cdp_endpoint(settings.cdp_endpoint)
+        return {"browser": browser_environment.__dict__}
+
+    @app.get("/api/settings")
+    def api_settings() -> dict[str, Any]:
+        return config_store.public_settings(jobs, settings)
+
+    @app.post("/api/settings/delivery-targets")
+    async def api_save_delivery_target(request: Request) -> dict[str, Any]:
+        payload = await request.json()
+        try:
+            target = config_store.upsert_delivery_target(payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"target": target.public_dict()}
+
+    @app.post("/api/settings/job-delivery")
+    async def api_set_job_delivery(request: Request) -> dict[str, Any]:
+        payload = await request.json()
+        job_id = str(payload.get("job_id", ""))
+        target_id = payload.get("target_id")
+        _job_or_404(jobs_by_id, job_id)
+        config_store.set_job_delivery_target(job_id, str(target_id) if target_id else None)
+        return {"job_id": job_id, "target_id": target_id}
+
+    @app.post("/api/settings/browser-profile")
+    async def api_set_browser_profile(request: Request) -> dict[str, Any]:
+        payload = await request.json()
+        mode = str(payload.get("mode", "automation"))
+        config_store.set_browser_profile_mode(mode)
+        return {"browser_profile_mode": "automation"}
+
+    @app.post("/api/settings/clear-runs")
+    def api_clear_runs() -> dict[str, Any]:
+        cleared = store.clear_runs()
+        return {"cleared": cleared}
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str):
+        dist_dir = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+        file_path = dist_dir / full_path
+        if file_path.exists() and file_path.is_file():
+            return FileResponse(file_path)
+
+        index_path = dist_dir / "index.html"
+        if index_path.exists():
+            return FileResponse(index_path)
+
+        raise HTTPException(status_code=404, detail="Not Found")
 
     return app
 
@@ -263,10 +233,8 @@ def _queue_run(
     return dispatcher.queue(job)
 
 
-def _build_delivery(settings: Settings) -> DingtalkRunDelivery | None:
-    if not settings.dingtalk.is_configured:
-        return None
-    return DingtalkRunDelivery(DingtalkFileDelivery(settings.dingtalk))
+def _build_delivery(settings: Settings, config_store: PlatformConfigStore) -> RoutedRunDelivery | None:
+    return RoutedRunDelivery(config_store, settings)
 
 
 def _job_or_404(jobs_by_id: dict[str, AutomationJob], job_id: str) -> AutomationJob:
@@ -283,11 +251,24 @@ def _run_or_404(store: RunStore, run_id: int) -> RunRecord:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-def _job_to_dict(job: AutomationJob) -> dict[str, Any]:
+def _job_to_dict(
+    job: AutomationJob,
+    card: Any | None = None,
+    config_store: PlatformConfigStore | None = None,
+) -> dict[str, Any]:
+    target_info = _delivery_target_info(job, config_store)
     return {
         "id": job.id,
         "name": job.name,
         "category": job.category,
+        "domain": category_label(job.category),
+        "folder": job.folder,
+        "folder_label": folder_label(job.category, job.folder),
+        "description": job.description,
+        "delivery_target": job.delivery_target,
+        "delivery_target_id": target_info["target_id"],
+        "delivery_target_name": target_info["target_name"],
+        "delivery_target_configured": target_info["configured"],
         "owner": job.owner,
         "enabled": job.enabled,
         "schedule": {
@@ -295,12 +276,63 @@ def _job_to_dict(job: AutomationJob) -> dict[str, Any]:
             "day_of_week": job.schedule.day_of_week,
             "time": job.schedule.time,
         },
+        "schedule_label": schedule_label(job),
         "runtime": {"type": job.runtime.type, "env": job.runtime.env},
         "working_directory": str(job.working_directory),
         "command": list(job.command),
         "artifact_root": str(job.outputs.artifact_root),
         "resources": list(job.resources),
+        "latest_status": card.latest_status if card else "none",
+        "latest_status_label": card.latest_status_label if card else "暂无记录",
+        "delivery": card.delivery if card else "未记录",
     }
+
+
+def _delivery_target_info(job: AutomationJob, config_store: PlatformConfigStore | None) -> dict[str, Any]:
+    if not config_store:
+        return {"target_id": job.delivery_target, "target_name": "", "configured": False}
+    config = config_store.load()
+    target_id = config.job_delivery_targets.get(job.id) or job.delivery_target
+    target = next((item for item in config.delivery_targets if item.id == target_id), None)
+    return {
+        "target_id": target_id,
+        "target_name": target.name if target else "",
+        "configured": target.is_configured if target else False,
+    }
+
+
+def _apply_configured_delivery(
+    overview: dict[str, Any],
+    jobs: list[AutomationJob],
+    config_store: PlatformConfigStore,
+    settings: Settings,
+) -> dict[str, Any]:
+    delivery_by_job = {job.id: _delivery_target_info(job, config_store) for job in jobs}
+    any_configured = settings.dingtalk.is_configured or any(item["configured"] for item in delivery_by_job.values())
+    for directory in overview.get("automation_directories", []):
+        for folder in directory.get("folders", []):
+            for job_card in folder.get("jobs", []):
+                info = delivery_by_job.get(job_card.get("id"), {})
+                target_name = info.get("target_name")
+                job_card["delivery"] = target_name if info.get("configured") and target_name else "待配置文件推送"
+                job_card["delivery_target_id"] = info.get("target_id")
+                job_card["delivery_target_name"] = target_name
+                job_card["delivery_target_configured"] = bool(info.get("configured"))
+    for plane in overview.get("planes", []):
+        if plane.get("key") == "delivery" and any_configured:
+            plane["status"] = "ready"
+            plane["summary"] = "业务任务已配置文件交付目标"
+            plane["primary_metric"] = str(sum(1 for item in delivery_by_job.values() if item.get("configured")))
+    if any_configured:
+        overview["integrations"] = [
+            {
+                "key": "dingtalk",
+                "name": "钉钉",
+                "status": "configured",
+                "summary": "已配置业务任务的钉钉文件交付目标",
+            }
+        ]
+    return overview
 
 def _run_to_dict(run: RunRecord) -> dict[str, Any]:
     return {

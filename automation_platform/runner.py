@@ -70,6 +70,8 @@ class JobRunner:
                     receipts = self.delivery.deliver_run(job, run, resolved_artifacts)
                     with log_file.open("a", encoding="utf-8") as log:
                         log.write("\nDelivery:\n")
+                        if manifest.get("week_start") and manifest.get("week_end"):
+                            log.write(f"- period: {manifest['week_start']} to {manifest['week_end']}\n")
                         for receipt in receipts:
                             log.write(
                                 f"- {receipt.channel}: {receipt.artifact_name} -> {receipt.external_id}\n"

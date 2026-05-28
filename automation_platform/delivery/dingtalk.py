@@ -59,7 +59,9 @@ class DingtalkFileDelivery:
         return receipts
 
     def _get_access_token(self) -> str:
-        response = self.http_client.post(
+        response = _post(
+            self.http_client,
+            "get DingTalk access token",
             f"{self.settings.api_base_url}/v1.0/oauth2/accessToken",
             json={
                 "appKey": self.settings.app_key,
@@ -75,7 +77,9 @@ class DingtalkFileDelivery:
     def _upload_file(self, access_token: str, file_path: Path) -> str:
         content_type = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
         with file_path.open("rb") as file_handle:
-            response = self.http_client.post(
+            response = _post(
+                self.http_client,
+                f"upload {file_path.name} to DingTalk",
                 f"{self.settings.oapi_base_url}/media/upload",
                 params={"access_token": access_token, "type": "file"},
                 files={"media": (file_path.name, file_handle, content_type)},
@@ -98,7 +102,9 @@ class DingtalkFileDelivery:
     ) -> str:
         if self.settings.chat_id:
             return self._send_chat_file_message(access_token, media_id, file_name)
-        return self._send_robot_file_message(access_token, media_id, file_name, file_type)
+        if self.settings.robot_code and self.settings.open_conversation_id:
+            return self._send_robot_file_message(access_token, media_id, file_name, file_type)
+        raise DingtalkDeliveryError(f"DingTalk target is missing group information for {file_name}")
 
     def _send_robot_file_message(
         self,
@@ -107,7 +113,9 @@ class DingtalkFileDelivery:
         file_name: str,
         file_type: str,
     ) -> str:
-        response = self.http_client.post(
+        response = _post(
+            self.http_client,
+            f"send {file_name} to DingTalk group",
             f"{self.settings.api_base_url}/v1.0/robot/groupMessages/send",
             headers={"x-acs-dingtalk-access-token": access_token},
             json={
@@ -138,7 +146,9 @@ class DingtalkFileDelivery:
         media_id: str,
         file_name: str,
     ) -> str:
-        response = self.http_client.post(
+        response = _post(
+            self.http_client,
+            f"send {file_name} to DingTalk chat",
             f"{self.settings.oapi_base_url}/chat/send",
             params={"access_token": access_token},
             json={
@@ -195,6 +205,13 @@ def _json_response(response: httpx.Response, action: str) -> dict[str, object]:
     if not isinstance(payload, dict):
         raise DingtalkDeliveryError(f"Failed to {action}: unexpected response {payload}")
     return payload
+
+
+def _post(client: httpx.Client, action: str, url: str, **kwargs) -> httpx.Response:
+    try:
+        return client.post(url, **kwargs)
+    except Exception as exc:
+        raise DingtalkDeliveryError(f"Failed to {action}: {type(exc).__name__} {exc}") from exc
 
 
 def _response_error_detail(response: httpx.Response) -> str:

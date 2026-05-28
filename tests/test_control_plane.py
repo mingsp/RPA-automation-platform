@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from automation_platform.control_plane import build_platform_overview, run_timeline
+from automation_platform.control_plane import build_automation_directories, build_platform_overview, run_timeline
 from automation_platform.registry import AutomationJob, OutputConfig, RetryConfig, RuntimeConfig, ScheduleConfig
 from automation_platform.settings import DingtalkSettings, Settings
 from automation_platform.store import RunStore
@@ -22,6 +22,8 @@ def make_job(tmp_path: Path) -> AutomationJob:
         source_file=tmp_path / "registry" / "finance.yaml",
         script_repo=tmp_path,
         resources=("chrome-profile:default", "account:taobao"),
+        folder="weekly-billing",
+        description="每周采集三端上一周账单，并完成财务文件交付。",
     )
 
 
@@ -50,6 +52,7 @@ def test_platform_overview_exposes_enterprise_planes(tmp_path):
     assert overview.resource_names == ("account:taobao", "chrome-profile:default")
     assert overview.integration_channels[0].name == "钉钉"
     assert overview.integration_channels[0].status == "not_configured"
+    assert overview.automation_directories[0].name == "财务数据"
 
 
 def test_platform_overview_marks_dingtalk_configured_when_credentials_exist(tmp_path):
@@ -96,6 +99,27 @@ def test_platform_overview_marks_dingtalk_configured_with_chat_id_target(tmp_pat
 
     assert overview.integration_channels[0].status == "configured"
     assert "群会话" in overview.integration_channels[0].summary
+
+
+def test_automation_directories_group_finance_weekly_task(tmp_path):
+    job = make_job(tmp_path)
+
+    directories = build_automation_directories(
+        jobs=[job],
+        latest_runs={job.id: None},
+        settings=Settings(script_repo=tmp_path, data_dir=tmp_path / "data"),
+    )
+
+    assert [directory.key for directory in directories[:3]] == ["finance", "realtime", "t1"]
+    finance = directories[0]
+    assert finance.name == "财务数据"
+    assert finance.automation_count == 1
+    assert finance.status_label == "已接入"
+    assert finance.folders[0].name == "周账单采集"
+    assert finance.folders[0].jobs[0].name == "财务周数据导出"
+    assert finance.folders[0].jobs[0].description == "每周采集三端上一周账单，并完成财务文件交付。"
+    assert directories[1].automation_count == 0
+    assert directories[1].status_label == "待接入"
 
 
 def test_run_timeline_marks_finished_run_steps(tmp_path):

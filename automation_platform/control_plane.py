@@ -30,6 +30,47 @@ CATEGORY_LABELS = {
     "report": "报表交付",
 }
 
+DIRECTORY_META = {
+    "finance": {
+        "name": "财务数据",
+        "description": "财务账单、结算对账、文件交付和后续财务自动化任务。",
+        "order": 10,
+    },
+    "realtime": {
+        "name": "实时数据",
+        "description": "门店经营、订单和履约相关的实时数据采集任务。",
+        "order": 20,
+    },
+    "t1": {
+        "name": "T-1 数据",
+        "description": "按上一业务日沉淀的经营数据、报表和复盘任务。",
+        "order": 30,
+    },
+}
+
+FOLDER_META = {
+    ("finance", "weekly-billing"): {
+        "name": "周账单采集",
+        "description": "每周汇总上一周淘宝闪购、京东秒送、抖音来客账单，并交付财务确认。",
+        "order": 10,
+    },
+    ("finance", "general"): {
+        "name": "财务自动化",
+        "description": "财务域下尚未细分目录的自动化任务。",
+        "order": 90,
+    },
+    ("realtime", "general"): {
+        "name": "实时采集",
+        "description": "实时数据域下待迁移的自动化任务。",
+        "order": 90,
+    },
+    ("t1", "general"): {
+        "name": "T-1 采集",
+        "description": "T-1 数据域下待迁移的自动化任务。",
+        "order": 90,
+    },
+}
+
 STATUS_LABELS = {
     "queued": "待运行",
     "running": "运行中",
@@ -39,6 +80,7 @@ STATUS_LABELS = {
     "not_configured": "待配置",
     "ready": "正常",
     "pending": "待完善",
+    "none": "暂无记录",
 }
 
 
@@ -72,12 +114,39 @@ class AutomationCard:
     id: str
     name: str
     domain: str
+    folder: str
+    description: str
     owner: str
     schedule: str
     enabled: bool
     latest_status: str
     latest_status_label: str
     delivery: str
+
+
+@dataclass(frozen=True)
+class AutomationFolder:
+    key: str
+    name: str
+    description: str
+    status: str
+    status_label: str
+    automation_count: int
+    enabled_count: int
+    jobs: tuple[AutomationCard, ...]
+
+
+@dataclass(frozen=True)
+class AutomationDirectory:
+    key: str
+    name: str
+    description: str
+    status: str
+    status_label: str
+    automation_count: int
+    enabled_count: int
+    folder_count: int
+    folders: tuple[AutomationFolder, ...]
 
 
 @dataclass(frozen=True)
@@ -143,6 +212,7 @@ class PlatformOverview:
     headline_metrics: tuple[BusinessMetric, ...] = ()
     business_areas: tuple[BusinessArea, ...] = ()
     business_domains: tuple[BusinessDomain, ...] = ()
+    automation_directories: tuple[AutomationDirectory, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -153,6 +223,7 @@ class PlatformOverview:
             "headline_metrics": [asdict(metric) for metric in self.headline_metrics],
             "business_areas": [asdict(area) for area in self.business_areas],
             "business_domains": [asdict(domain) for domain in self.business_domains],
+            "automation_directories": [asdict(directory) for directory in self.automation_directories],
         }
 
 
@@ -163,6 +234,7 @@ def build_platform_overview(
     settings: Settings,
 ) -> PlatformOverview:
     resource_names = tuple(sorted({resource for job in jobs for resource in job.resources}))
+    latest_runs = latest_runs_by_job(jobs, runs)
     metrics = {
         "jobs": len(jobs),
         "enabled_jobs": sum(1 for job in jobs if job.enabled),
@@ -213,6 +285,7 @@ def build_platform_overview(
             BusinessArea("delivery", "钉钉推送", delivery_status, STATUS_LABELS[delivery_status], "已接入" if dingtalk_configured else "待配置", delivery_summary),
         ),
         business_domains=_business_domains(jobs),
+        automation_directories=build_automation_directories(jobs, latest_runs, settings),
     )
 
 
@@ -247,6 +320,8 @@ def build_automation_cards(
             id=job.id,
             name=job.name,
             domain=category_label(job.category),
+            folder=folder_label(job.category, job.folder),
+            description=job.description or default_job_description(job),
             owner=job.owner,
             schedule=schedule_label(job),
             enabled=job.enabled,
@@ -256,6 +331,49 @@ def build_automation_cards(
         )
         for job in jobs
     )
+
+
+def build_automation_directories(
+    jobs: list[AutomationJob],
+    latest_runs: dict[str, RunRecord | None],
+    settings: Settings,
+    *,
+    include_empty: bool = True,
+) -> tuple[AutomationDirectory, ...]:
+    cards_by_id = {card.id: card for card in build_automation_cards(jobs, latest_runs, settings)}
+    grouped: dict[str, dict[str, list[AutomationCard]]] = {}
+    for job in jobs:
+        category = _normalized_category(job.category)
+        job_folder_key = folder_key(job)
+        grouped.setdefault(category, {}).setdefault(job_folder_key, []).append(cards_by_id[job.id])
+
+    directory_keys = set(grouped)
+    if include_empty:
+        directory_keys.update(DIRECTORY_META)
+
+    directories: list[AutomationDirectory] = []
+    for directory_key in sorted(directory_keys, key=_directory_order):
+        folder_map = grouped.get(directory_key, {})
+        folders = tuple(
+            _build_folder(directory_key, key, cards)
+            for key, cards in sorted(folder_map.items(), key=lambda item: _folder_order(directory_key, item[0]))
+        )
+        cards = tuple(card for folder in folders for card in folder.jobs)
+        status, label = _aggregate_status(cards, empty_label="待接入")
+        directories.append(
+            AutomationDirectory(
+                key=directory_key,
+                name=directory_name(directory_key),
+                description=directory_description(directory_key),
+                status=status,
+                status_label=label,
+                automation_count=len(cards),
+                enabled_count=sum(1 for card in cards if card.enabled),
+                folder_count=len(folders),
+                folders=folders,
+            )
+        )
+    return tuple(directories)
 
 
 def build_run_items(
@@ -311,6 +429,43 @@ def category_label(category: str) -> str:
     return CATEGORY_LABELS.get(category.lower(), category)
 
 
+def directory_name(category: str) -> str:
+    key = _normalized_category(category)
+    return str(DIRECTORY_META.get(key, {}).get("name") or category_label(key))
+
+
+def directory_description(category: str) -> str:
+    key = _normalized_category(category)
+    return str(DIRECTORY_META.get(key, {}).get("description") or f"{category_label(key)}相关自动化任务。")
+
+
+def folder_key(job: AutomationJob) -> str:
+    value = (job.folder or "general").strip().lower()
+    return value or "general"
+
+
+def folder_label(category: str, folder: str | None) -> str:
+    key = (_normalized_category(category), (folder or "general").strip().lower() or "general")
+    meta = FOLDER_META.get(key)
+    if meta:
+        return str(meta["name"])
+    if folder:
+        return folder
+    return "通用任务"
+
+
+def folder_description(category: str, folder: str | None) -> str:
+    key = (_normalized_category(category), (folder or "general").strip().lower() or "general")
+    meta = FOLDER_META.get(key)
+    if meta:
+        return str(meta["description"])
+    return f"{folder_label(category, folder)}目录下的自动化任务。"
+
+
+def default_job_description(job: AutomationJob) -> str:
+    return f"{category_label(job.category)}下的{job.name}任务。"
+
+
 def status_label(status: str) -> str:
     return STATUS_LABELS.get(status, status)
 
@@ -350,6 +505,52 @@ def _business_domains(jobs: list[AutomationJob]) -> tuple[BusinessDomain, ...]:
         BusinessDomain(key=key, name=category_label(key), automation_count=count)
         for key, count in sorted(counts.items())
     )
+
+
+def latest_runs_by_job(jobs: list[AutomationJob], runs: list[RunRecord]) -> dict[str, RunRecord | None]:
+    latest: dict[str, RunRecord | None] = {job.id: None for job in jobs}
+    for run in runs:
+        if run.job_id in latest and latest[run.job_id] is None:
+            latest[run.job_id] = run
+    return latest
+
+
+def _build_folder(category: str, key: str, cards: list[AutomationCard]) -> AutomationFolder:
+    status, label = _aggregate_status(tuple(cards), empty_label="待接入")
+    return AutomationFolder(
+        key=key,
+        name=folder_label(category, key),
+        description=folder_description(category, key),
+        status=status,
+        status_label=label,
+        automation_count=len(cards),
+        enabled_count=sum(1 for card in cards if card.enabled),
+        jobs=tuple(sorted(cards, key=lambda card: card.name)),
+    )
+
+
+def _aggregate_status(cards: tuple[AutomationCard, ...], *, empty_label: str) -> tuple[str, str]:
+    if not cards:
+        return "pending", empty_label
+    statuses = {card.latest_status for card in cards}
+    if statuses & {"queued", "running"}:
+        return "running", "运行中"
+    if "failed" in statuses:
+        return "failed", "有异常"
+    return "ready", "已接入"
+
+
+def _normalized_category(category: str) -> str:
+    value = category.lower()
+    return "t1" if value == "t-1" else value
+
+
+def _directory_order(key: str) -> tuple[int, str]:
+    return int(DIRECTORY_META.get(key, {}).get("order", 1000)), key
+
+
+def _folder_order(category: str, key: str) -> tuple[int, str]:
+    return int(FOLDER_META.get((category, key), {}).get("order", 1000)), key
 
 
 def _job_name(jobs_by_id: dict[str, AutomationJob], job_id: str) -> str:

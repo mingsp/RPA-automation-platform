@@ -152,6 +152,13 @@ class RunStore:
                 )
         return artifacts[:limit]
 
+    def clear_runs(self) -> int:
+        with self._connect() as connection:
+            count = int(connection.execute("SELECT COUNT(*) FROM runs").fetchone()[0])
+            connection.execute("DELETE FROM runs")
+            connection.execute("DELETE FROM sqlite_sequence WHERE name = ?", ("runs",))
+        return count
+
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database_path)
         connection.row_factory = sqlite3.Row

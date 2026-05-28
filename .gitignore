@@ -8,3 +8,6 @@ data/
 .env.local.ps1
 
 .gstack/
+
+frontend/node_modules/
+frontend/dist/
