@@ -4,6 +4,15 @@
 
 本文不讲 Codex 基础操作，而是讲业务迁移怎么推进、怎么给 Codex 指令、怎么组织目录、怎么验证、怎么让 Codex 协助提交代码。
 
+开发同事正式开工前，应先阅读脚本仓库中的两份入口文档：
+
+```text
+RPA-playwright-automations/docs/development-preparation.md
+RPA-playwright-automations/docs/coworker-development-mechanism.md
+```
+
+其中 `development-preparation.md` 负责环境、Python、Chrome、登录态、影刀材料和 Skill 准备；`coworker-development-mechanism.md` 是同事侧完整迁移流程。本文保留为平台仓库中的机制说明和平台接入边界说明。
+
 ## 1. 背景和目标
 
 我们正在把影刀上的业务采集任务迁移为 Playwright 脚本，并统一接入 SpanAI 自动化平台。
