@@ -9,6 +9,9 @@ Core platform docs:
 - `DESIGN.md`: enterprise UI and product design source of truth.
 - `docs/system-architecture.md`: current architecture overview.
 - `docs/setup-and-operations.md`: detailed installation, dependency, startup, Chrome CDP, DingTalk, schedule, and troubleshooting guide.
+- `docs/application-development-mechanism.md`: standard lifecycle for adding new automation applications, from Yingdao flow analysis to platform acceptance.
+- `docs/windows-exe-packaging.md`: Windows Worker/launcher packaging path for turning local executors into installable `.exe` or setup packages.
+- `docs/git-github-manual.md`: Git 与 GitHub 手动操作完整手册，覆盖分支、拉取、PR、冲突和代码检查。
 - `docs/enterprise-platform-blueprint.md`: target enterprise architecture, parallel execution, and async export roadmap.
 - `docs/reference-architecture.md`: notes from Airflow, Temporal, Kestra, and n8n that inform the platform split.
 
@@ -24,7 +27,10 @@ Recommended local workspace:
 
 ## Runtime
 
-The platform currently runs on the local Windows machine and uses the existing `qnh-playwright` conda environment.
+The platform supports two runtime modes:
+
+- Local mode: the web platform and Playwright execution both run on the same Windows machine.
+- Control-plane mode: the server hosts the management console, while a trusted Windows worker polls tasks and runs Playwright with its local logged-in Chrome profile.
 
 Create local machine settings in your terminal before starting the platform:
 
@@ -59,6 +65,27 @@ Open:
 ```text
 http://127.0.0.1:8000/
 ```
+
+## Server Control Plane And Local Worker
+
+On the server, set `SPANAI_CONTROL_ONLY=1`. In this mode, clicking run creates a queued task for workers and never launches Playwright on the server.
+
+On a trusted Windows executor, configure the server URL and worker token in `.env.local.ps1`, then start the worker:
+
+```powershell
+$env:SPANAI_WORKER_SERVER_URL = "<automation-platform-server-url>"
+$env:SPANAI_WORKER_ID = "<stable-worker-name>"
+$env:SPANAI_WORKER_TOKEN = "<worker-token>"
+.\scripts\run_worker.ps1
+```
+
+For a one-task smoke test:
+
+```powershell
+.\scripts\run_worker.ps1 -Once
+```
+
+The worker claims one queued task, runs it with the local registry and local Chrome login state, uploads logs/manifests/artifacts back to the server, and marks the server run as success or failed.
 
 ## Platform Surfaces
 
@@ -98,6 +125,10 @@ Use `/settings` to add or update delivery targets, bind a task to a target, save
 - `SPANAI_CONDA_EXE`: conda executable. Defaults to `conda`.
 - `SPANAI_MAX_PARALLEL_RUNS`: max local worker slots for running jobs in parallel. Defaults to `2`.
 - `SPANAI_START_SCHEDULER`: set to `1` to enable scheduler startup. It is disabled by default while finance scripts are still being verified manually.
+- `SPANAI_CONTROL_ONLY`: set to `1` on the server control plane so jobs are dispatched to workers instead of executed on the server.
+- `SPANAI_WORKER_SERVER_URL`: server URL used by the local worker.
+- `SPANAI_WORKER_ID`: stable name for the local executor machine.
+- `SPANAI_WORKER_TOKEN`: shared worker token. Keep this out of Git.
 - `SPANAI_TIMEZONE`: defaults to `Asia/Shanghai`.
 - `SPANAI_DOUYIN_GROUP_ID`: Douyin Laike merchant group id used by the finance export URL. Keep this out of Git.
 - `SPANAI_DINGTALK_ENABLED`: set to `1` to enable DingTalk file delivery when all credentials are present.

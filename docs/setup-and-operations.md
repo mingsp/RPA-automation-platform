@@ -172,7 +172,7 @@ Final files are generated under:
 %SPANAI_FINANCE_OUTPUT_DIR%\exports\<week-start>_<week-end>
 ```
 
-When DingTalk is configured, the platform pushes the three final files to the configured group after the run succeeds.
+When DingTalk is configured, the platform pushes the three final files to the configured group after the run succeeds. The current verified file-delivery path is `SPANAI_DINGTALK_CHAT_ID` plus DingTalk media upload. The enterprise robot path should be enabled only after the application robot code and target group binding are verified.
 
 ## 8. Enable Monday Schedule
 
@@ -244,7 +244,7 @@ python -m pip install -r requirements.txt
 
 - Browser connection fails: close Chrome windows that use the same automation profile, then rerun the task.
 - Merchant page asks for login: open the automation Chrome profile and log in again.
-- DingTalk push fails: verify `SPANAI_DINGTALK_CLIENT_ID`, `SPANAI_DINGTALK_CLIENT_SECRET`, and `SPANAI_DINGTALK_CHAT_ID`.
+- DingTalk push fails: verify `SPANAI_DINGTALK_CLIENT_ID`, `SPANAI_DINGTALK_CLIENT_SECRET`, and `SPANAI_DINGTALK_CHAT_ID` first. If the robot API reports `invalid.openConversationId` or `robot 不存在`, switch to the tested `chatId` path or re-check the application robot binding before retrying.
 - Douyin says too many pending files: the script now clears old export records before exporting; rerun after the cleanup step finishes.
 - Parallel jobs block each other: check resource locks in each registry YAML. Jobs sharing the same Chrome profile or account intentionally run one at a time.
 - Output directory permission fails: create the directory manually and confirm the current Windows user can write to it.

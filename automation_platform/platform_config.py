@@ -150,6 +150,7 @@ class PlatformConfigStore:
             "job_delivery_targets": job_delivery,
             "browser_profile_mode": config.browser_profile_mode,
             "platform": {
+                "control_only": settings.control_only,
                 "max_parallel_runs": settings.max_parallel_runs,
                 "start_scheduler": settings.start_scheduler,
                 "timezone": settings.timezone,

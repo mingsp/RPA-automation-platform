@@ -3,7 +3,7 @@ from threading import Event
 
 from fastapi.testclient import TestClient
 
-from automation_platform.settings import Settings
+from automation_platform.settings import DingtalkSettings, Settings
 from automation_platform.web import create_app
 
 
@@ -58,13 +58,21 @@ class FakeRunner:
         assert self.called.wait(timeout=3)
 
 
-def make_client(tmp_path):
+def make_client(
+    tmp_path,
+    control_only: bool = False,
+    worker_token: str | None = None,
+    dingtalk: DingtalkSettings | None = None,
+):
     script_repo = tmp_path / "playwright-automations"
     write_finance_registry(script_repo)
     settings = Settings(
         script_repo=script_repo,
         data_dir=tmp_path / "data",
+        control_only=control_only,
+        worker_token=worker_token,
         start_scheduler=False,
+        dingtalk=dingtalk or DingtalkSettings(enabled=False),
     )
     runner = FakeRunner()
     app = create_app(settings=settings, runner=runner)
@@ -102,6 +110,20 @@ def test_api_jobs_returns_business_fields_for_catalog(tmp_path):
     assert job["delivery_target"] == "finance-test-dingtalk"
     assert job["schedule_label"] == "每周一 09:00"
     assert "淘宝闪购" in job["description"]
+
+
+def test_api_jobs_uses_environment_dingtalk_as_delivery_fallback(tmp_path):
+    client, _runner = make_client(
+        tmp_path,
+        dingtalk=DingtalkSettings(app_key="client-id", app_secret="secret", chat_id="chat-id"),
+    )
+
+    job = client.get("/api/jobs").json()["jobs"][0]
+    overview_job = client.get("/api/overview").json()["automation_directories"][0]["folders"][0]["jobs"][0]
+
+    assert job["delivery_target_configured"] is True
+    assert job["delivery_target_name"] == "钉钉文件推送"
+    assert overview_job["delivery"] == "钉钉文件推送"
 
 
 def test_api_settings_can_manage_delivery_targets_and_clear_runs(tmp_path):
@@ -161,6 +183,84 @@ def test_api_run_creates_queued_run_and_invokes_runner(tmp_path):
     assert payload["run_id"] == 1
     runner.wait_for_call()
     assert runner.calls == [("finance-weekly-export", 1)]
+
+
+def test_api_run_dispatches_to_worker_queue_in_control_only_mode(tmp_path):
+    client, runner = make_client(tmp_path, control_only=True)
+
+    response = client.post("/api/jobs/finance-weekly-export/run")
+    job = client.get("/api/jobs").json()["jobs"][0]
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "queued"
+    assert job["control_only"] is True
+    assert job["runnable"] is True
+    assert runner.calls == []
+
+
+def test_worker_claim_requires_token_and_marks_run_running(tmp_path):
+    client, runner = make_client(tmp_path, control_only=True, worker_token="secret-token")
+    run_payload = client.post("/api/jobs/finance-weekly-export/run").json()
+
+    unauthorized = client.post("/api/worker/tasks/claim", json={"worker_id": "office-pc-01"})
+    response = client.post(
+        "/api/worker/tasks/claim",
+        headers={"X-SpanAI-Worker-Token": "secret-token"},
+        json={"worker_id": "office-pc-01"},
+    )
+    empty = client.post(
+        "/api/worker/tasks/claim",
+        headers={"X-SpanAI-Worker-Token": "secret-token"},
+        json={"worker_id": "office-pc-01"},
+    )
+    run = client.get(f"/api/runs/{run_payload['run_id']}").json()["run"]
+
+    assert unauthorized.status_code == 401
+    assert response.status_code == 200
+    assert response.json()["task"]["run_id"] == run_payload["run_id"]
+    assert response.json()["task"]["job"]["id"] == "finance-weekly-export"
+    assert empty.json()["task"] is None
+    assert run["status"] == "running"
+    assert runner.calls == []
+
+
+def test_worker_uploads_artifacts_and_finishes_server_run(tmp_path):
+    client, _runner = make_client(tmp_path, control_only=True, worker_token="secret-token")
+    run_payload = client.post("/api/jobs/finance-weekly-export/run").json()
+    headers = {"X-SpanAI-Worker-Token": "secret-token"}
+    client.post("/api/worker/tasks/claim", headers=headers, json={"worker_id": "office-pc-01"})
+
+    artifact_response = client.post(
+        f"/api/worker/runs/{run_payload['run_id']}/upload",
+        headers=headers,
+        params={"worker_id": "office-pc-01", "kind": "artifact", "filename": "taobao.xlsx"},
+        content=b"excel-bytes",
+    )
+    manifest_response = client.post(
+        f"/api/worker/runs/{run_payload['run_id']}/upload",
+        headers=headers,
+        params={"worker_id": "office-pc-01", "kind": "manifest", "filename": "manifest.json"},
+        content=b'{"status":"success","week_start":"2026-05-18","week_end":"2026-05-24"}',
+    )
+    finish_response = client.post(
+        f"/api/worker/runs/{run_payload['run_id']}/finish",
+        headers=headers,
+        json={
+            "worker_id": "office-pc-01",
+            "status": "success",
+            "return_code": 0,
+            "manifest_path": manifest_response.json()["file"]["path"],
+            "artifacts": [artifact_response.json()["file"]["path"]],
+        },
+    )
+    run_detail = client.get(f"/api/runs/{run_payload['run_id']}").json()
+    download = client.get(f"/runs/{run_payload['run_id']}/artifacts/0/download")
+
+    assert artifact_response.status_code == 200
+    assert finish_response.status_code == 200
+    assert run_detail["run"]["status"] == "success"
+    assert run_detail["item"]["business_period"] == "2026-05-18 至 2026-05-24"
+    assert download.content == b"excel-bytes"
 
 
 def test_api_runs_returns_raw_runs_and_business_items(tmp_path):

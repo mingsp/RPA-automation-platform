@@ -29,7 +29,14 @@ const ToastContext = React.createContext(() => {})
 async function fetchJson(path, options) {
   const response = await fetch(path, options)
   if (!response.ok) {
-    throw new Error(`${response.status} ${response.statusText}`)
+    let message = `${response.status} ${response.statusText}`
+    try {
+      const payload = await response.json()
+      message = payload.detail || payload.message || message
+    } catch {
+      // Keep the HTTP status text when the server did not return JSON.
+    }
+    throw new Error(message)
   }
   return response.json()
 }
@@ -225,12 +232,16 @@ function Apps() {
   const directories = overview?.automation_directories || []
 
   const runJob = async (job) => {
+    if (!job.runnable) {
+      toast('任务暂不可运行', 'error')
+      return
+    }
     try {
       toast(`已提交：${job.name}`)
       const payload = await fetchJson(`/api/jobs/${job.id}/run`, { method: 'POST' })
       navigate(`/runs/${payload.run_id}`)
-    } catch {
-      toast('提交失败，请检查任务状态', 'error')
+    } catch (err) {
+      toast(err.message || '提交失败，请检查任务状态', 'error')
     }
   }
 
@@ -297,8 +308,8 @@ function Apps() {
                                 <td><StatusBadge status={job.latest_status} label={job.latest_status_label} /></td>
                                 <td>{job.delivery}</td>
                                 <td>
-                                  <button className="btn btn-primary table-action" disabled={!job.enabled} onClick={() => runJob(job)}>
-                                    <Play size={14} /> 运行
+                                  <button className="btn btn-primary table-action" disabled={!job.runnable} onClick={() => runJob(job)}>
+                                    <Play size={14} /> {job.control_only ? '派发' : '运行'}
                                   </button>
                                 </td>
                               </tr>
@@ -329,12 +340,16 @@ function AppDetail() {
   const runs = data?.runs || []
 
   const runJob = async () => {
+    if (!job?.runnable) {
+      toast('任务暂不可运行', 'error')
+      return
+    }
     try {
       const payload = await fetchJson(`/api/jobs/${id}/run`, { method: 'POST' })
       toast(`已提交：${job?.name || id}`)
       navigate(`/runs/${payload.run_id}`)
-    } catch {
-      toast('提交失败，请检查任务状态', 'error')
+    } catch (err) {
+      toast(err.message || '提交失败，请检查任务状态', 'error')
     }
   }
 
@@ -342,7 +357,9 @@ function AppDetail() {
     <>
       <PageHeader title={job?.name || '任务详情'} subtitle={job ? `${job.domain} / ${job.folder_label}` : id}>
         <button className="btn btn-outline" onClick={reload}><RefreshCw size={14} /> 刷新</button>
-        <button className="btn btn-primary" disabled={!job?.enabled} onClick={runJob}><Play size={14} /> 运行</button>
+        <button className="btn btn-primary" disabled={!job?.runnable} onClick={runJob}>
+          <Play size={14} /> {job?.control_only ? '派发' : '运行'}
+        </button>
       </PageHeader>
       <div className="page-content">
         {loading || !job ? (

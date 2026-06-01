@@ -84,6 +84,8 @@ class Settings:
     data_dir: Path = field(default_factory=default_data_dir)
     cdp_endpoint: str = "http://127.0.0.1:9224"
     conda_executable: str = "conda"
+    control_only: bool = False
+    worker_token: str | None = None
     start_scheduler: bool = False
     timezone: str = "Asia/Shanghai"
     max_parallel_runs: int = 2
@@ -104,6 +106,8 @@ class Settings:
             data_dir=Path(os.environ.get("SPANAI_PLATFORM_DATA_DIR", str(default_data_dir()))),
             cdp_endpoint=os.environ.get("SPANAI_CDP_ENDPOINT", "http://127.0.0.1:9224"),
             conda_executable=os.environ.get("SPANAI_CONDA_EXE", "conda"),
+            control_only=os.environ.get("SPANAI_CONTROL_ONLY", "0") in {"1", "true", "True"},
+            worker_token=os.environ.get("SPANAI_WORKER_TOKEN"),
             start_scheduler=os.environ.get("SPANAI_START_SCHEDULER", "0") in {"1", "true", "True"},
             timezone=os.environ.get("SPANAI_TIMEZONE", "Asia/Shanghai"),
             max_parallel_runs=int(os.environ.get("SPANAI_MAX_PARALLEL_RUNS", "2")),

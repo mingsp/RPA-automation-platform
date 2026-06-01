@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -102,7 +103,7 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
     def api_jobs() -> dict[str, Any]:
         latest_runs = latest_runs_by_job(jobs, store.list_runs())
         cards = {card.id: card for card in build_automation_cards(jobs, latest_runs, settings)}
-        return {"jobs": [_job_to_dict(job, cards.get(job.id), config_store) for job in jobs]}
+        return {"jobs": [_job_to_dict(job, cards.get(job.id), config_store, settings) for job in jobs]}
 
     @app.get("/api/jobs/{job_id}")
     def api_job_detail(job_id: str) -> dict[str, Any]:
@@ -111,7 +112,7 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
         card = build_automation_cards(jobs=[job], latest_runs={job.id: latest[0] if latest else None}, settings=settings)[0]
         runs = store.list_runs_for_job(job.id)
         return {
-            "job": _job_to_dict(job, card, config_store),
+            "job": _job_to_dict(job, card, config_store, settings),
             "runs": [item.__dict__ for item in build_run_items(runs, jobs_by_id, settings)],
         }
 
@@ -122,8 +123,70 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
 
     @app.post("/api/jobs/{job_id}/run")
     def api_run_job(job_id: str) -> dict[str, Any]:
+        if settings.control_only:
+            run = _queue_worker_run(jobs_by_id, store, job_id)
+            return {"run_id": run.id, "job_id": run.job_id, "status": run.status}
         run = _queue_run(jobs_by_id, dispatcher, job_id)
         return {"run_id": run.id, "job_id": run.job_id, "status": run.status}
+
+    @app.post("/api/worker/tasks/claim")
+    async def api_worker_claim(request: Request) -> dict[str, Any]:
+        _require_worker_token(request, settings)
+        payload = await request.json()
+        worker_id = _required_text(payload.get("worker_id"), "worker_id")
+        requested_job_ids = _string_list(payload.get("job_ids"))
+        enabled_job_ids = {job.id for job in jobs if job.enabled}
+        allowed_job_ids = [job_id for job_id in (requested_job_ids or sorted(enabled_job_ids)) if job_id in enabled_job_ids]
+        run = store.claim_next_run(worker_id, settings.log_dir, allowed_job_ids)
+        if run is None:
+            return {"task": None}
+        job = jobs_by_id[run.job_id]
+        return {"task": {"run_id": run.id, "job": _worker_job_to_dict(job)}}
+
+    @app.post("/api/worker/runs/{run_id}/heartbeat")
+    async def api_worker_heartbeat(run_id: int, request: Request) -> dict[str, Any]:
+        _require_worker_token(request, settings)
+        payload = await request.json()
+        worker_id = _required_text(payload.get("worker_id"), "worker_id")
+        _assert_worker_owns_run(store, run_id, worker_id)
+        run = store.heartbeat_run(run_id, worker_id)
+        return {"run": _run_to_dict(run)}
+
+    @app.post("/api/worker/runs/{run_id}/upload")
+    async def api_worker_upload(run_id: int, request: Request) -> dict[str, Any]:
+        _require_worker_token(request, settings)
+        worker_id = _required_text(request.query_params.get("worker_id"), "worker_id")
+        kind = _required_text(request.query_params.get("kind"), "kind")
+        filename = _safe_filename(_required_text(request.query_params.get("filename"), "filename"))
+        _assert_worker_owns_run(store, run_id, worker_id)
+        if kind not in {"artifact", "manifest", "log"}:
+            raise HTTPException(status_code=400, detail=f"Unsupported worker upload kind: {kind}")
+        content = await request.body()
+        path = _worker_upload_path(settings, store.get_run(run_id), kind, filename)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        return {"file": {"kind": kind, "name": path.name, "path": str(path), "size_bytes": path.stat().st_size}}
+
+    @app.post("/api/worker/runs/{run_id}/finish")
+    async def api_worker_finish(run_id: int, request: Request) -> dict[str, Any]:
+        _require_worker_token(request, settings)
+        payload = await request.json()
+        worker_id = _required_text(payload.get("worker_id"), "worker_id")
+        _assert_worker_owns_run(store, run_id, worker_id)
+        status = str(payload.get("status", "")).strip()
+        if status not in {"success", "failed"}:
+            raise HTTPException(status_code=400, detail=f"Unsupported worker finish status: {status}")
+        manifest_path = _optional_data_path(payload.get("manifest_path"), settings)
+        artifacts = [_required_data_path(path, settings) for path in _string_list(payload.get("artifacts"))]
+        run = store.finish_run(
+            run_id,
+            status=status,
+            return_code=payload.get("return_code"),
+            manifest_path=manifest_path,
+            artifacts=[str(path) for path in artifacts],
+            error=payload.get("error"),
+        )
+        return {"run": _run_to_dict(run)}
 
     @app.get("/api/runs")
     def api_runs() -> dict[str, Any]:
@@ -233,6 +296,17 @@ def _queue_run(
     return dispatcher.queue(job)
 
 
+def _queue_worker_run(
+    jobs_by_id: dict[str, AutomationJob],
+    store: RunStore,
+    job_id: str,
+) -> RunRecord:
+    job = _job_or_404(jobs_by_id, job_id)
+    if not job.enabled:
+        raise HTTPException(status_code=400, detail=f"Job is disabled: {job_id}")
+    return store.create_run(job.id)
+
+
 def _build_delivery(settings: Settings, config_store: PlatformConfigStore) -> RoutedRunDelivery | None:
     return RoutedRunDelivery(config_store, settings)
 
@@ -255,8 +329,10 @@ def _job_to_dict(
     job: AutomationJob,
     card: Any | None = None,
     config_store: PlatformConfigStore | None = None,
+    settings: Settings | None = None,
 ) -> dict[str, Any]:
-    target_info = _delivery_target_info(job, config_store)
+    target_info = _delivery_target_info(job, config_store, settings)
+    control_only = bool(settings and settings.control_only)
     return {
         "id": job.id,
         "name": job.name,
@@ -271,6 +347,8 @@ def _job_to_dict(
         "delivery_target_configured": target_info["configured"],
         "owner": job.owner,
         "enabled": job.enabled,
+        "control_only": control_only,
+        "runnable": job.enabled,
         "schedule": {
             "type": job.schedule.type,
             "day_of_week": job.schedule.day_of_week,
@@ -288,17 +366,111 @@ def _job_to_dict(
     }
 
 
-def _delivery_target_info(job: AutomationJob, config_store: PlatformConfigStore | None) -> dict[str, Any]:
+def _delivery_target_info(
+    job: AutomationJob,
+    config_store: PlatformConfigStore | None,
+    settings: Settings | None = None,
+) -> dict[str, Any]:
+    settings_info = _settings_delivery_target_info(job, settings)
     if not config_store:
-        return {"target_id": job.delivery_target, "target_name": "", "configured": False}
+        return settings_info
     config = config_store.load()
     target_id = config.job_delivery_targets.get(job.id) or job.delivery_target
     target = next((item for item in config.delivery_targets if item.id == target_id), None)
+    if not target and settings_info["configured"]:
+        return settings_info
     return {
         "target_id": target_id,
         "target_name": target.name if target else "",
         "configured": target.is_configured if target else False,
     }
+
+
+def _settings_delivery_target_info(job: AutomationJob, settings: Settings | None) -> dict[str, Any]:
+    configured = bool(settings and settings.dingtalk.is_configured)
+    return {
+        "target_id": job.delivery_target,
+        "target_name": "钉钉文件推送" if configured else "",
+        "configured": configured,
+    }
+
+
+def _worker_job_to_dict(job: AutomationJob) -> dict[str, Any]:
+    return {
+        "id": job.id,
+        "name": job.name,
+        "category": job.category,
+        "folder": job.folder,
+        "description": job.description,
+        "delivery_target": job.delivery_target,
+        "owner": job.owner,
+        "runtime": {"type": job.runtime.type, "env": job.runtime.env},
+        "working_directory": str(job.working_directory),
+        "command": list(job.command),
+        "resources": list(job.resources),
+    }
+
+
+def _require_worker_token(request: Request, settings: Settings) -> None:
+    if not settings.worker_token:
+        return
+    token = request.headers.get("X-SpanAI-Worker-Token", "")
+    if not secrets.compare_digest(token, settings.worker_token):
+        raise HTTPException(status_code=401, detail="Invalid worker token")
+
+
+def _assert_worker_owns_run(store: RunStore, run_id: int, worker_id: str) -> None:
+    try:
+        assigned_worker = store.worker_for_run(run_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if assigned_worker != worker_id:
+        raise HTTPException(status_code=409, detail=f"Run {run_id} is not assigned to worker {worker_id}")
+
+
+def _required_text(value: Any, field_name: str) -> str:
+    text = str(value or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail=f"{field_name} is required")
+    return text
+
+
+def _string_list(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise HTTPException(status_code=400, detail="Expected a list")
+    return [str(item).strip() for item in value if str(item).strip()]
+
+
+def _safe_filename(value: str) -> str:
+    name = Path(value).name
+    if not name or name in {".", ".."}:
+        raise HTTPException(status_code=400, detail="filename is invalid")
+    return name
+
+
+def _worker_upload_path(settings: Settings, run: RunRecord, kind: str, filename: str) -> Path:
+    if kind == "log":
+        return Path(run.log_file) if run.log_file else settings.log_dir / f"run_{run.id}_{run.job_id}.worker.log"
+    if kind == "manifest":
+        return settings.data_dir / "worker-files" / f"run_{run.id}" / "manifest" / filename
+    return settings.data_dir / "worker-files" / f"run_{run.id}" / "artifacts" / filename
+
+
+def _optional_data_path(value: Any, settings: Settings) -> Path | None:
+    if not value:
+        return None
+    return _required_data_path(value, settings)
+
+
+def _required_data_path(value: Any, settings: Settings) -> Path:
+    path = Path(str(value))
+    try:
+        path.resolve().relative_to(settings.data_dir.resolve())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Path is outside platform data directory: {path}") from exc
+    return path
 
 
 def _apply_configured_delivery(
@@ -307,7 +479,7 @@ def _apply_configured_delivery(
     config_store: PlatformConfigStore,
     settings: Settings,
 ) -> dict[str, Any]:
-    delivery_by_job = {job.id: _delivery_target_info(job, config_store) for job in jobs}
+    delivery_by_job = {job.id: _delivery_target_info(job, config_store, settings) for job in jobs}
     any_configured = settings.dingtalk.is_configured or any(item["configured"] for item in delivery_by_job.values())
     for directory in overview.get("automation_directories", []):
         for folder in directory.get("folders", []):
@@ -318,6 +490,8 @@ def _apply_configured_delivery(
                 job_card["delivery_target_id"] = info.get("target_id")
                 job_card["delivery_target_name"] = target_name
                 job_card["delivery_target_configured"] = bool(info.get("configured"))
+                job_card["control_only"] = settings.control_only
+                job_card["runnable"] = bool(job_card.get("enabled"))
     for plane in overview.get("planes", []):
         if plane.get("key") == "delivery" and any_configured:
             plane["status"] = "ready"

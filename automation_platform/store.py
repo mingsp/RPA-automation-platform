@@ -61,6 +61,16 @@ class RunStore:
                 )
                 """
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS worker_assignments (
+                    run_id INTEGER PRIMARY KEY,
+                    worker_id TEXT NOT NULL,
+                    claimed_at TEXT NOT NULL,
+                    heartbeat_at TEXT NOT NULL
+                )
+                """
+            )
 
     def create_run(self, job_id: str) -> RunRecord:
         created_at = _now()
@@ -70,6 +80,54 @@ class RunStore:
                 (job_id, "queued", created_at),
             )
             run_id = int(cursor.lastrowid)
+        return self.get_run(run_id)
+
+    def claim_next_run(
+        self,
+        worker_id: str,
+        log_dir: Path,
+        job_ids: Iterable[str] | None = None,
+    ) -> RunRecord | None:
+        allowed_job_ids = tuple(str(job_id) for job_id in (job_ids or ()) if str(job_id).strip())
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if allowed_job_ids:
+                placeholders = ", ".join("?" for _ in allowed_job_ids)
+                row = connection.execute(
+                    f"SELECT * FROM runs WHERE status = ? AND job_id IN ({placeholders}) ORDER BY id ASC LIMIT 1",
+                    ("queued", *allowed_job_ids),
+                ).fetchone()
+            else:
+                row = connection.execute(
+                    "SELECT * FROM runs WHERE status = ? ORDER BY id ASC LIMIT 1",
+                    ("queued",),
+                ).fetchone()
+            if row is None:
+                return None
+
+            run_id = int(row["id"])
+            job_id = str(row["job_id"])
+            log_dir.mkdir(parents=True, exist_ok=True)
+            log_file = log_dir / f"run_{run_id}_{job_id}.worker.log"
+            now = _now()
+            cursor = connection.execute(
+                """
+                UPDATE runs
+                SET status = ?, started_at = ?, log_file = ?
+                WHERE id = ? AND status = ?
+                """,
+                ("running", now, str(log_file), run_id, "queued"),
+            )
+            if cursor.rowcount != 1:
+                return None
+            connection.execute(
+                """
+                INSERT OR REPLACE INTO worker_assignments
+                (run_id, worker_id, claimed_at, heartbeat_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (run_id, worker_id, now, now),
+            )
         return self.get_run(run_id)
 
     def mark_running(self, run_id: int, log_file: Path) -> RunRecord:
@@ -109,6 +167,20 @@ class RunStore:
             )
         return self.get_run(run_id)
 
+    def heartbeat_run(self, run_id: int, worker_id: str) -> RunRecord:
+        with self._connect() as connection:
+            assignment = connection.execute(
+                "SELECT worker_id FROM worker_assignments WHERE run_id = ?",
+                (run_id,),
+            ).fetchone()
+            if assignment is None or str(assignment["worker_id"]) != worker_id:
+                raise KeyError(f"Worker assignment not found for run: {run_id}")
+            connection.execute(
+                "UPDATE worker_assignments SET heartbeat_at = ? WHERE run_id = ?",
+                (_now(), run_id),
+            )
+        return self.get_run(run_id)
+
     def list_runs(self, limit: int = 50) -> list[RunRecord]:
         with self._connect() as connection:
             rows = connection.execute(
@@ -131,6 +203,14 @@ class RunStore:
         if row is None:
             raise KeyError(f"Run not found: {run_id}")
         return _record_from_row(row)
+
+    def worker_for_run(self, run_id: int) -> str | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT worker_id FROM worker_assignments WHERE run_id = ?",
+                (run_id,),
+            ).fetchone()
+        return str(row["worker_id"]) if row else None
 
     def list_artifacts(self, limit: int = 100) -> list[ArtifactRecord]:
         artifacts: list[ArtifactRecord] = []
@@ -155,6 +235,7 @@ class RunStore:
     def clear_runs(self) -> int:
         with self._connect() as connection:
             count = int(connection.execute("SELECT COUNT(*) FROM runs").fetchone()[0])
+            connection.execute("DELETE FROM worker_assignments")
             connection.execute("DELETE FROM runs")
             connection.execute("DELETE FROM sqlite_sequence WHERE name = ?", ("runs",))
         return count
