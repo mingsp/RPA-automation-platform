@@ -100,6 +100,12 @@ The worker claims one queued task, runs it with the local registry and local Chr
 
 Each registered automation should declare a business `category`, optional `folder`, and business-facing `description`. The platform turns these fields into the directory view, so future migrations can be added by extending the registry instead of redesigning the pages.
 
+The platform recursively loads registry files from:
+
+```text
+registry/<domain>/<folder>/<task-id>.yaml
+```
+
 Current reserved directories:
 
 - `finance`: finance bills, reconciliation, settlement, and file delivery.
@@ -150,7 +156,7 @@ Put real credentials in environment variables or an ignored local file such as `
 `finance-weekly-export` is registered in:
 
 ```text
-..\playwright-automations\registry\finance-weekly-export.yaml
+..\playwright-automations\registry\finance\weekly-billing\finance-weekly-export.yaml
 ```
 
 It runs:

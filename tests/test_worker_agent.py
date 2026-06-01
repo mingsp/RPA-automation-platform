@@ -22,7 +22,7 @@ def make_job(script_repo: Path) -> AutomationJob:
         outputs=OutputConfig(artifact_root=Path("outputs")),
         retry=RetryConfig(max_attempts=1, retry_interval_seconds=0),
         resources=("chrome-profile:default",),
-        source_file=script_repo / "registry" / "finance-weekly-export.yaml",
+        source_file=script_repo / "registry" / "finance" / "weekly-billing" / "finance-weekly-export.yaml",
         script_repo=script_repo,
     )
 

@@ -27,6 +27,27 @@ def make_job(tmp_path: Path) -> AutomationJob:
     )
 
 
+def make_invoice_job(tmp_path: Path) -> AutomationJob:
+    return AutomationJob(
+        id="finance-taobao-eleme-invoice",
+        name="淘宝饿了么财务开发票",
+        category="finance",
+        owner="财务自动化",
+        enabled=False,
+        schedule=ScheduleConfig(type="manual"),
+        runtime=RuntimeConfig(type="conda", env="qnh-playwright"),
+        working_directory=Path("packages/finance-processing"),
+        command=("python", "scripts/run_taobao_eleme_invoice.py"),
+        outputs=OutputConfig(artifact_root=Path("packages/finance-processing/outputs")),
+        retry=RetryConfig(max_attempts=1, retry_interval_seconds=300),
+        source_file=tmp_path / "registry" / "finance" / "invoice" / "finance-taobao-eleme-invoice.yaml",
+        script_repo=tmp_path,
+        resources=("chrome-profile:default", "account:taobao"),
+        folder="invoice",
+        description="按业务要求完成淘宝饿了么财务开发票流程。",
+    )
+
+
 def test_platform_overview_exposes_enterprise_planes(tmp_path):
     store = RunStore(tmp_path / "runs.sqlite3")
     run = store.create_run("finance-weekly-export")
@@ -120,6 +141,21 @@ def test_automation_directories_group_finance_weekly_task(tmp_path):
     assert finance.folders[0].jobs[0].description == "每周采集三端上一周账单，并完成财务文件交付。"
     assert directories[1].automation_count == 0
     assert directories[1].status_label == "待接入"
+
+
+def test_automation_directories_use_business_folder_labels_for_multiple_finance_tasks(tmp_path):
+    weekly = make_job(tmp_path)
+    invoice = make_invoice_job(tmp_path)
+
+    directories = build_automation_directories(
+        jobs=[invoice, weekly],
+        latest_runs={weekly.id: None, invoice.id: None},
+        settings=Settings(script_repo=tmp_path, data_dir=tmp_path / "data"),
+    )
+
+    finance = directories[0]
+    assert [folder.name for folder in finance.folders[:2]] == ["周账单采集", "发票管理"]
+    assert [folder.key for folder in finance.folders[:2]] == ["weekly-billing", "invoice"]
 
 
 def test_run_timeline_marks_finished_run_steps(tmp_path):

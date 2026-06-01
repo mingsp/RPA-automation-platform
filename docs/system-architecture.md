@@ -38,7 +38,7 @@ flowchart LR
 
 ## Job Lifecycle
 
-1. Register a script in `playwright-automations/registry/*.yaml`.
+1. Register a script in `playwright-automations/registry/<domain>/<folder>/<task-id>.yaml`.
 2. Platform loads metadata: name, category, owner, runtime, command, schedule, retry, artifact root, and resource locks.
 3. User clicks run, or scheduler triggers the job.
 4. Queue accepts the run if worker capacity and resource locks allow it.
@@ -137,6 +137,8 @@ Every automation package should expose:
 - Deterministic output directory controlled by env or CLI argument.
 - Focused tests for date logic, manifest logic, file post-processing, and platform-specific export record parsing.
 - No hardcoded local user paths.
+
+Business scripts should follow the script repository architecture in `RPA-playwright-automations/docs/repository-architecture.md`. In short, code is grouped by business domain package, task code lives under `tasks/<task_name>`, and registry files are grouped by business domain and platform folder.
 
 ## Current Finance Contract
 

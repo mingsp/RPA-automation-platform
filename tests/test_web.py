@@ -8,7 +8,7 @@ from automation_platform.web import create_app
 
 
 def write_finance_registry(script_repo: Path) -> None:
-    registry_dir = script_repo / "registry"
+    registry_dir = script_repo / "registry" / "finance" / "weekly-billing"
     registry_dir.mkdir(parents=True)
     (registry_dir / "finance-weekly-export.yaml").write_text(
         """

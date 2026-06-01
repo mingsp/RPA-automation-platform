@@ -82,7 +82,7 @@ def load_registry(script_repo: Path) -> list[AutomationJob]:
     if not registry_dir.exists():
         return []
 
-    jobs = [_load_job_file(path, script_repo) for path in sorted(registry_dir.glob("*.yaml"))]
+    jobs = [_load_job_file(path, script_repo) for path in sorted(registry_dir.rglob("*.yaml"))]
     return sorted(jobs, key=lambda job: job.id)
 
 

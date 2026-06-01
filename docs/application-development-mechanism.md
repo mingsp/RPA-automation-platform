@@ -30,7 +30,7 @@
 | 组成 | 存放位置 | 作用 |
 | --- | --- | --- |
 | 业务脚本包 | `playwright-automations/packages/<domain>-processing` | Playwright 操作、文件处理、业务校验 |
-| 任务注册文件 | `playwright-automations/registry/*.yaml` | 告诉平台任务名称、目录、运行命令、资源锁和交付目标 |
+| 任务注册文件 | `playwright-automations/registry/<domain>/<folder>/<task-id>.yaml` | 告诉平台任务名称、目录、运行命令、资源锁和交付目标 |
 | 平台展示 | `automation-platform` 自动读取 registry | 生成自动化目录、任务详情、执行记录、文件交付 |
 | 本地配置 | `.env.local.ps1` 或系统环境变量 | 保存本机路径、钉钉密钥、群聊 ID、账号环境等敏感配置 |
 | 测试与验证 | package tests + platform tests | 确认脚本、平台接入和交付链路可靠 |
@@ -111,14 +111,17 @@ docs/xbot-migration-skill
 
 ```text
 packages/<domain>-processing/
-  scripts/
   <package_name>/
-    runner.py
-    platforms/
-    downloads.py
-    dates.py
-    manifest.py
+    common/
+    tasks/
+      <task_name>/
+        runner.py
+        platforms/
+        processors/
+  scripts/
+    run_<task_name>.py
   tests/
+    <task_name>/
 ```
 
 实现要求：
@@ -133,6 +136,13 @@ packages/<domain>-processing/
 ### 3.5 平台接入
 
 新增任务通过 registry 接入平台，不需要改页面。
+
+registry 文件按业务域和业务目录分层，例如：
+
+```text
+playwright-automations/registry/finance/weekly-billing/finance-weekly-export.yaml
+playwright-automations/registry/finance/invoice/finance-taobao-eleme-invoice.yaml
+```
 
 关键字段：
 

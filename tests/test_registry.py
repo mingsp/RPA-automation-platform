@@ -5,10 +5,12 @@ import pytest
 from automation_platform.registry import RegistryError, load_registry
 
 
-def write_registry(script_repo: Path, content: str) -> None:
+def write_registry(script_repo: Path, content: str, relative_path: str = "finance-weekly-export.yaml") -> None:
     registry_dir = script_repo / "registry"
     registry_dir.mkdir(parents=True)
-    (registry_dir / "finance-weekly-export.yaml").write_text(content, encoding="utf-8")
+    target = registry_dir / relative_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
 
 
 def test_load_registry_reads_finance_job_and_resolves_paths(tmp_path):
@@ -57,6 +59,41 @@ retry:
     assert job.command == ("python", "scripts/run_weekly_finance_exports.py")
     assert job.outputs.artifact_root == Path("packages/finance-processing/outputs")
     assert job.resources == ("chrome-profile:default", "account:taobao")
+
+
+def test_load_registry_reads_nested_domain_folder_files(tmp_path):
+    write_registry(
+        tmp_path,
+        """
+id: finance-taobao-eleme-invoice
+name: 淘宝饿了么财务开发票
+category: finance
+folder: invoice
+owner: 财务自动化
+enabled: false
+schedule:
+  type: manual
+runtime:
+  type: conda
+  env: qnh-playwright
+working_directory: packages/finance-processing
+command:
+  - python
+  - scripts/run_taobao_eleme_invoice.py
+outputs:
+  artifact_root: packages/finance-processing/outputs
+retry:
+  max_attempts: 1
+  retry_interval_seconds: 300
+""",
+        "finance/invoice/finance-taobao-eleme-invoice.yaml",
+    )
+
+    jobs = load_registry(tmp_path)
+
+    assert [job.id for job in jobs] == ["finance-taobao-eleme-invoice"]
+    assert jobs[0].folder == "invoice"
+    assert jobs[0].source_file == tmp_path / "registry" / "finance" / "invoice" / "finance-taobao-eleme-invoice.yaml"
 
 
 def test_load_registry_keeps_disabled_jobs_visible(tmp_path):

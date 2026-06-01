@@ -179,7 +179,7 @@ When DingTalk is configured, the platform pushes the three final files to the co
 The job registry is in:
 
 ```text
-..\playwright-automations\registry\finance-weekly-export.yaml
+..\playwright-automations\registry\finance\weekly-billing\finance-weekly-export.yaml
 ```
 
 Current schedule:

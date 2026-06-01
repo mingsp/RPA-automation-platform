@@ -8,10 +8,11 @@
 
 ```text
 RPA-playwright-automations/docs/development-preparation.md
+RPA-playwright-automations/docs/repository-architecture.md
 RPA-playwright-automations/docs/coworker-development-mechanism.md
 ```
 
-其中 `development-preparation.md` 负责环境、Python、Chrome、登录态、影刀材料和 Skill 准备；`coworker-development-mechanism.md` 是同事侧完整迁移流程。本文保留为平台仓库中的机制说明和平台接入边界说明。
+其中 `development-preparation.md` 负责环境、Python、Chrome、登录态、影刀材料和 Skill 准备；`repository-architecture.md` 负责业务域、任务目录、registry 和文档分层；`coworker-development-mechanism.md` 是同事侧完整迁移流程。本文保留为平台仓库中的机制说明和平台接入边界说明。
 
 ## 1. 背景和目标
 
@@ -102,15 +103,26 @@ RPA-playwright-automations/
           daily_report/
 
   registry/
-    finance-weekly-export.yaml
-    finance-invoice.yaml
-    realtime-store-sales.yaml
-    t1-daily-report.yaml
+    finance/
+      weekly-billing/
+        finance-weekly-export.yaml
+      invoice/
+        finance-taobao-eleme-invoice.yaml
+    realtime/
+      store-sales/
+        realtime-store-sales.yaml
+    t1/
+      daily-report/
+        t1-daily-report.yaml
 
   docs/
-    finance-weekly-export-closure.md
-    finance-invoice-migration.md
-    realtime-store-sales-migration.md
+    tasks/
+      finance/
+        invoice/
+          finance-taobao-eleme-invoice-migration.md
+      realtime/
+        store-sales/
+          realtime-store-sales-migration.md
 ```
 
 说明：
@@ -119,8 +131,8 @@ RPA-playwright-automations/
 - `tasks/<task>` 放某个完整业务自己的流程和平台逻辑。
 - `scripts/run_<task>.py` 是平台和人工运行的入口。
 - `tests/<task>` 放对应业务测试。
-- `registry/*.yaml` 是平台任务注册文件。
-- `docs/*-migration.md` 记录影刀金标准、迁移设计、验收、踩坑和复盘。
+- `registry/<domain>/<folder>/<task-id>.yaml` 是平台任务注册文件。
+- `docs/tasks/<domain>/<folder>/<task-id>-migration.md` 记录影刀金标准、迁移设计、验收、踩坑和复盘。
 
 已有财务周数据导出是第一个试点，可以作为参考，但后续新任务不要无脑复制它的业务流程。应该复用公共方法和迁移方法论，而不是复用不属于当前业务的点击顺序。
 

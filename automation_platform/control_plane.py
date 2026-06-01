@@ -54,15 +54,50 @@ FOLDER_META = {
         "description": "每周汇总上一周淘宝闪购、京东秒送、抖音来客账单，并交付财务确认。",
         "order": 10,
     },
+    ("finance", "invoice"): {
+        "name": "发票管理",
+        "description": "财务发票开具、下载、核验和交付相关自动化任务。",
+        "order": 20,
+    },
+    ("finance", "reconciliation"): {
+        "name": "对账复核",
+        "description": "财务对账、差异复核和结果沉淀相关自动化任务。",
+        "order": 30,
+    },
+    ("finance", "settlement"): {
+        "name": "结算处理",
+        "description": "结算文件采集、处理和交付相关自动化任务。",
+        "order": 40,
+    },
     ("finance", "general"): {
         "name": "财务自动化",
         "description": "财务域下尚未细分目录的自动化任务。",
         "order": 90,
     },
+    ("realtime", "store-sales"): {
+        "name": "门店实时数据",
+        "description": "门店经营、销售和履约相关实时采集任务。",
+        "order": 10,
+    },
+    ("realtime", "order-monitor"): {
+        "name": "订单实时监控",
+        "description": "订单状态、履约进度和异常监控相关自动化任务。",
+        "order": 20,
+    },
     ("realtime", "general"): {
         "name": "实时采集",
         "description": "实时数据域下待迁移的自动化任务。",
         "order": 90,
+    },
+    ("t1", "daily-report"): {
+        "name": "T-1 日报",
+        "description": "上一业务日经营数据、报表和文件交付任务。",
+        "order": 10,
+    },
+    ("t1", "review"): {
+        "name": "T-1 复核",
+        "description": "上一业务日数据复核、差异检查和补偿处理任务。",
+        "order": 20,
     },
     ("t1", "general"): {
         "name": "T-1 采集",
