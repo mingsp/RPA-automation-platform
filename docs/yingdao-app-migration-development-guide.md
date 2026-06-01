@@ -1,6 +1,6 @@
 # 影刀应用迁移开发机制
 
-本文面向熟悉影刀业务采集流程、但不熟悉 Codex 迁移开发和 GitHub 协作的开发同事。目标是让同事能基于影刀完整包、视频、已有 Skill、已完成的财务试点代码，独立完成新的业务迁移，并把任务接入 SpanAI 自动化平台。
+本文面向熟悉影刀业务采集流程、但不熟悉 Codex 迁移开发和 GitHub 协作的开发同事。目标是让同事能基于影刀完整包、视频、已有 Skill、已完成的财务试点代码，独立完成新的业务迁移，并交付给平台负责人统一接入 SpanAI 自动化平台。
 
 本文不讲 Codex 基础操作，而是讲业务迁移怎么推进、怎么给 Codex 指令、怎么组织目录、怎么验证、怎么让 Codex 协助提交代码。
 
@@ -15,7 +15,7 @@
 3. 可视化运行和异常排查。
 4. 同事之间的任务管理和交接。
 
-迁移后不能只留下散落的脚本。每个新业务都应该变成平台里的一个“自动化应用”，具备目录、任务、运行记录、文件产出、交付目标和复盘文档。
+迁移后不能只留下散落的脚本。每个新业务都应该先形成一个完整、可本地运行、可验收、可交接的迁移项目，再由平台负责人统一接入平台，形成可管理的“自动化应用”。
 
 ## 2. GitHub 项目
 
@@ -29,8 +29,8 @@
 一般情况下：
 
 - 只写新采集脚本、文件处理、业务测试：主要改 `RPA-playwright-automations`。
-- 新任务要出现在平台页面、需要 Worker 调度、运行记录、文件中心、交付状态：可能同时改两个仓库。
-- 平台页面、后端视图模型、系统配置、Worker 机制：主要改 `RPA-automation-platform`。
+- 新任务要出现在平台页面、需要 Worker 调度、运行记录、文件中心、交付状态：由平台负责人在 `RPA-automation-platform` 统一处理。
+- 普通迁移开发同事不直接改造 `RPA-automation-platform`，除非平台负责人明确授权。
 
 ## 3. 分支规则
 
@@ -117,9 +117,9 @@ RPA-playwright-automations/
 
 ## 5. 迁移前要准备的材料
 
-开始前，把这些材料准备好，并告诉 Codex 路径或内容：
+开始前，把这些材料准备好，并告诉 Codex 对应的仓库相对路径或文件位置。不要把某台电脑的本机磁盘路径写进代码、文档或 GitHub。
 
-注意：影刀完整包中包含了真实的测试群/数据库的密钥等敏感信息，开发时要明确告知codex严禁使用影刀完整包中的敏感信息，而是使用自己本地的测试环境。
+注意：影刀完整包中可能包含真实的测试群、数据库、账号或密钥等敏感信息，开发时要明确告知 Codex 严禁使用影刀完整包中的敏感信息，而是使用自己本地的测试环境或被明确授权的测试配置。
 
 | 材料 | 必要性 | 说明 |
 | --- | --- | --- |
@@ -142,7 +142,8 @@ RPA-playwright-automations/
 | 新业务迁移开始前 | `xbot-playwright-migration` | 读取影刀包、理解业务流程、输出金标准和待确认问题。 |
 | 远端导出、下载中心、大文件、重复提交 | `xbot-playwright-migration` | 使用异步导出和幂等规则，避免重复点击和误下载。 |
 | 真实运行失败 | `superpowers:systematic-debugging` + `xbot-playwright-migration` | 先查历史坑库，再做根因分析，禁止盲目重跑。 |
-| 平台页面和交互改造 | `ui-ux-pro-max`、`build-web-apps:frontend-testing-debugging` | 保证页面符合企业级平台和业务视角。 |
+| 准备交付给平台负责人 | `xbot-playwright-migration` | 生成完整交付包、非敏感平台接入建议、环境变量 key 和验收说明。 |
+| 平台页面和交互改造 | `ui-ux-pro-max`、`build-web-apps:frontend-testing-debugging` | 仅平台负责人或被明确授权的人使用。 |
 | 新经验需要沉淀 | `skill-creator`、`superpowers:writing-skills` | 更新迁移 Skill、长期坑库、Prompt 模板。 |
 | 提交 GitHub 前 | `superpowers:verification-before-completion` | 检查测试、文档沉淀、敏感信息和提交范围。 |
 
@@ -152,6 +153,7 @@ RPA-playwright-automations/
 请按 SpanAI 迁移 Skill 包集合来协助我迁移这个影刀业务。
 请先使用 xbot-playwright-migration，不要改代码。
 请同时读取 docs/rpa-migration-pitfalls-and-solutions.md，判断是否有历史坑需要提前规避。
+请同时读取 docs/migration-deliverable-standard.md，约束最终交付物。
 ```
 
 ## 7. 标准迁移流程
@@ -174,6 +176,7 @@ RPA-playwright-automations/
 - 交付目标：
 - 运行频率：
 - 已登录环境：
+- 最终交付对象：平台负责人
 
 请先完成：
 1. 阅读影刀包里的 .dev/*.flow.json 和内嵌 Python。
@@ -183,7 +186,8 @@ RPA-playwright-automations/
 5. 判断这是导出任务、接口监听任务、页面操作任务还是混合任务。
 6. 对照 pitfall-ledger.md 列出本任务需要提前规避的坑。
 7. 对照 docs/rpa-migration-pitfalls-and-solutions.md 判断是否命中历史问题。
-8. 告诉我还有哪些业务点必须确认。
+8. 对照 docs/migration-deliverable-standard.md 输出最终交付物清单。
+9. 告诉我还有哪些业务点必须确认。
 
 确认前不要修改任何文件。
 ```
@@ -217,8 +221,8 @@ RPA-playwright-automations/
 3. Playwright 如何按照影刀金标准执行。
 4. 如何处理等待、弹窗、重复提交、下载、文件验证。
 5. 如何写测试。
-6. 如何接入 registry 和自动化平台。
-7. 如何做真实运行验收。
+6. 如何提供非敏感 registry 草案和平台接入建议。
+7. 如何做本地真实运行验收。
 ```
 
 计划确认后，再让 Codex 开始实现。
@@ -246,7 +250,7 @@ RPA-playwright-automations/
 2. 同一个完整业务放到独立任务目录，公共能力放 common。
 3. 不要把本机路径、账号、钉钉密钥、群 ID、Token 写进代码或文档。
 4. 给日期、范围、导出、下载、文件处理写测试。
-5. 接入 registry，让任务能出现在自动化平台。
+5. 输出非敏感平台接入建议，但不要修改 RPA-automation-platform。
 6. 修改完成后运行相关测试并汇报结果。
 ```
 
@@ -280,20 +284,19 @@ RPA-playwright-automations/
 7. 修复后只跑必要的最小验证，再跑完整流程。
 ```
 
-### 7.6 第六步：接入自动化平台
+### 7.6 第六步：准备平台接入建议
 
-业务脚本跑通后，需要接入平台。
+业务脚本跑通后，同事只需要准备平台接入建议，交给平台负责人统一接入平台。
 
-每个任务至少要有：
+每个任务至少要提供：
 
-- registry 配置。
+- 非敏感 registry 草案。
 - 业务目录和任务名称。
 - 运行命令。
 - 资源锁。
-- 运行记录。
-- 输出文件或数据记录。
-- 交付目标。
-- 平台页面能看到任务和结果。
+- 输出文件或数据说明。
+- 交付目标类型。
+- 需要平台负责人配置的环境变量 key。
 
 registry 示例：
 
@@ -324,22 +327,21 @@ retry:
   retry_interval_seconds: 300
 ```
 
-注意：`delivery_target` 只是非敏感路由 ID，不是真实群 ID 或密钥。
+注意：这是接入建议，不要求开发同事提交到 `registry` 或修改 `RPA-automation-platform`。`delivery_target` 只是非敏感路由 ID，不是真实群 ID 或密钥。
 
-### 7.7 第七步：平台真实验收
+### 7.7 第七步：本地交付验收
 
-平台验收必须从平台触发，不只是在命令行跑脚本。
+同事交付前必须完成本地验收。平台验收由平台负责人接手后完成。
 
-验收内容：
+同事本地验收内容：
 
-1. 平台能看到任务。
-2. 点击运行后产生运行记录。
-3. Worker 能领取任务。
-4. 本机 Chrome 执行业务流程。
-5. 文件或数据上传回平台。
-6. 交付目标真实收到结果。
-7. 运行状态和错误信息准确。
-8. 平台页面不展示本机路径、密钥、CDP 端口、选择器等技术细节。
+1. 本地命令可以启动任务。
+2. 本机 Chrome 执行业务流程。
+3. 文件或数据真实产出。
+4. 文件或数据通过业务校验。
+5. 本地日志和 manifest 能说明运行结果。
+6. 如果本地交付在本任务范围内，交付目标真实收到结果。
+7. 迁移文档、长期问题库和平台接入建议已补齐。
 
 ### 7.8 第八步：更新文档、长期问题库和 Skill
 
@@ -432,9 +434,27 @@ retry:
 - 下载的真实业务文件。
 - 运行日志中的敏感信息。
 
-## 10. 常用 Codex 指令模板
+## 10. 最终交付给平台负责人的内容
 
-### 10.1 前置分析
+同事最终交付的不是一段零散脚本，而是一个完整迁移项目。交付标准见 `RPA-playwright-automations/docs/migration-deliverable-standard.md`。
+
+最少交付：
+
+- 业务分支名。
+- 本地运行命令。
+- 本地测试命令和结果。
+- 本地真实验收结果。
+- 业务迁移文档。
+- 长期问题库更新说明。
+- 脚本入口和任务目录。
+- manifest 输出说明。
+- 非敏感平台接入建议。
+- 需要平台负责人配置的环境变量 key。
+- 剩余风险。
+
+## 11. 常用 Codex 指令模板
+
+### 11.1 前置分析
 
 ```text
 请使用 xbot-playwright-migration skill，先分析这个影刀迁移任务，不要改代码。
@@ -446,10 +466,11 @@ retry:
 4. 适用迁移模式
 5. 需要规避的历史坑
 6. 是否命中 docs/rpa-migration-pitfalls-and-solutions.md 中的历史问题
-7. 仍需我确认的问题
+7. 按 docs/migration-deliverable-standard.md 输出最终交付物清单
+8. 仍需我确认的问题
 ```
 
-### 10.2 开始实现
+### 11.2 开始实现
 
 ```text
 前置分析和实现计划已确认，现在开始实现。
@@ -460,11 +481,11 @@ retry:
 3. 公共能力放 common。
 4. 敏感配置只走环境变量或本地忽略配置。
 5. 写测试。
-6. 接入 registry 和自动化平台。
+6. 输出非敏感平台接入建议，不直接改造 RPA-automation-platform。
 7. 完成后运行测试并说明验证结果。
 ```
 
-### 10.3 修复运行失败
+### 11.3 修复运行失败
 
 ```text
 真实运行失败了，请不要盲目重试。
@@ -478,7 +499,7 @@ retry:
 6. 修复后如何做最小验证和完整验证。
 ```
 
-### 10.4 更新 Skill 和长期问题库
+### 11.4 更新 Skill 和长期问题库
 
 ```text
 这次迁移出现了新的通用经验，请更新长期问题库和 xbot-playwright-migration skill。
@@ -491,7 +512,7 @@ retry:
 5. 更新后运行 skill 校验。
 ```
 
-## 11. 让 Codex 协助提交 GitHub
+## 12. 让 Codex 协助提交 GitHub
 
 如果开发同事不熟悉 GitHub，可以在确认测试通过后，把下面这段指令直接交给 Codex。
 
@@ -508,8 +529,9 @@ retry:
 5. 运行相关测试。
 6. 确认当前业务迁移文档已更新。
 7. 确认 docs/rpa-migration-pitfalls-and-solutions.md 已记录本次遇到的问题和解决方案；如果没有新增通用坑，业务迁移文档里要写明。
-8. 如果有通用经验，确认 xbot-playwright-migration 的 pitfall-ledger 或 prompt-templates 已更新。
-9. 确认 GitHub 账号是 202010917129。
+8. 确认 docs/migration-deliverable-standard.md 要求的交付物已齐全。
+9. 如果有通用经验，确认 xbot-playwright-migration 的 pitfall-ledger 或 prompt-templates 已更新。
+10. 确认 GitHub 账号是 202010917129。
 
 如果检查通过：
 1. 分别提交 RPA-playwright-automations 和 RPA-automation-platform 中和本任务相关的改动。
@@ -520,7 +542,7 @@ retry:
 如果检查不通过，不要提交，先告诉我原因。
 ```
 
-## 12. 完成前自查
+## 13. 完成前自查
 
 迁移完成前，同事需要逐项确认：
 
@@ -532,12 +554,12 @@ retry:
 - [ ] 已实现 Playwright 脚本。
 - [ ] 已补测试。
 - [ ] 已真实运行。
-- [ ] 已接入 registry。
-- [ ] 已从平台触发运行。
+- [ ] 已提供非敏感平台接入建议。
 - [ ] 已验证文件、数据或交付目标。
 - [ ] 已更新业务迁移文档。
 - [ ] 已更新长期问题库，或已在业务迁移文档说明本次没有新增通用坑。
 - [ ] 如有新通用坑，已更新 Skill。
+- [ ] 已按最终交付标准整理交付物。
 - [ ] 已确认 GitHub 不包含本机配置和敏感信息。
 
 满足以上检查后，这个业务迁移才算真正可交接。
