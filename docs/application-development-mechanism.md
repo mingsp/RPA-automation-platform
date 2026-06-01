@@ -2,6 +2,10 @@
 
 本文定义 SpanAI 自动化平台后续新增任务的开发、接入、测试、发布和运维机制。目标是让每个新迁移任务都像一个可管理的“自动化应用”，而不是散落在本机的脚本。
 
+如果开发同事需要按步骤完成影刀业务迁移，请优先阅读 `docs/yingdao-app-migration-development-guide.md`。本文更偏平台机制，迁移操作文档更偏实际协作流程和 Codex 指令。
+
+迁移开发必须配合 `RPA-playwright-automations/docs/migration-skill-package-collection.md` 使用。该文档说明在迁移前、影刀包分析、真实运行失败、平台页面改造、Skill 更新和 GitHub 提交时应该让 Codex 使用哪些 Skill。
+
 ## 1. 背景
 
 影刀承担的是“脚本编排 + 运行管理 + 可视化操作 + 定时执行 + 同事协作”的一体化平台角色。迁移到 Playwright 后，如果只留下单个脚本，就会丢失业务同事真正需要的管理能力。
@@ -57,6 +61,8 @@
 - `pitfall-ledger.md`：对照历史踩坑，提前加防护。
 - `implementation-playbook.md`：选择 Playwright 实现模式。
 - `validation-checklist.md`：收尾验收。
+
+如果运行中出现问题，必须先读取长期问题库 `RPA-playwright-automations/docs/rpa-migration-pitfalls-and-solutions.md`，判断是否命中历史问题。只有历史方案不匹配时，才进入新的根因分析和调试。
 
 ### 3.2 分支开发
 
@@ -210,6 +216,15 @@ Windows 执行器后续可以逐步做成可安装包。推荐先做启动器 ex
 - 最终修复策略。
 - 后续同类任务可复用的经验。
 
+每完成一个完整业务，提交 GitHub 前必须补齐沉淀：
+
+1. 当前业务迁移文档：记录影刀金标准、迁移设计、真实运行验收和剩余风险。
+2. 长期问题库：把开发中遇到的问题、根因、最终解决方案、验证方式和复用条件写入 `RPA-playwright-automations/docs/rpa-migration-pitfalls-and-solutions.md`。
+3. Skill 精简坑表：如果问题有通用价值，同步更新 `xbot-playwright-migration/references/pitfall-ledger.md`。
+4. Prompt 模板：如果出现可复用的 Codex 指令，同步更新 `xbot-playwright-migration/references/prompt-templates.md`。
+
+如果本次业务没有新增通用问题，也要在业务迁移文档中明确写出“本次没有新增通用坑”。这样 Codex 在提交前可以检查，而不是靠口头记忆。
+
 失败记录不要随手删除。只有在用户明确要求清空演示记录时，才通过系统管理清空记录。
 
 ## 7. 新任务开发清单
@@ -224,5 +239,7 @@ Windows 执行器后续可以逐步做成可安装包。推荐先做启动器 ex
 - [ ] 已从平台触发运行。
 - [ ] 已验证文件或数据。
 - [ ] 已验证钉钉/数据库交付。
-- [ ] 已更新文档和 skill。
+- [ ] 已更新业务迁移文档。
+- [ ] 已检查长期问题库并记录本次问题和解决方案。
+- [ ] 如有通用经验，已更新 Skill 或 Prompt 模板。
 - [ ] 已完成 Git 检查，确认无本地路径和密钥泄漏。

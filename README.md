@@ -10,6 +10,7 @@ Core platform docs:
 - `docs/system-architecture.md`: current architecture overview.
 - `docs/setup-and-operations.md`: detailed installation, dependency, startup, Chrome CDP, DingTalk, schedule, and troubleshooting guide.
 - `docs/application-development-mechanism.md`: standard lifecycle for adding new automation applications, from Yingdao flow analysis to platform acceptance.
+- `docs/yingdao-app-migration-development-guide.md`: 面向开发同事的影刀应用迁移操作机制，覆盖 Codex 协作、目录隔离、平台接入、验收和 GitHub 提交指令。
 - `docs/windows-exe-packaging.md`: Windows Worker/launcher packaging path for turning local executors into installable `.exe` or setup packages.
 - `docs/git-github-manual.md`: Git 与 GitHub 手动操作完整手册，覆盖分支、拉取、PR、冲突和代码检查。
 - `docs/enterprise-platform-blueprint.md`: target enterprise architecture, parallel execution, and async export roadmap.
