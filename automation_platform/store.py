@@ -36,6 +36,20 @@ class ArtifactRecord:
     size_bytes: int | None
 
 
+@dataclass(frozen=True)
+class RunStepRecord:
+    run_id: int
+    step_key: str
+    step_name: str
+    status: str
+    started_at: str | None = None
+    ended_at: str | None = None
+    duration_ms: int | None = None
+    business_summary: str | None = None
+    evidence_json: dict | None = None
+    error: str | None = None
+
+
 class RunStore:
     def __init__(self, database_path: Path) -> None:
         self.database_path = database_path
@@ -68,6 +82,23 @@ class RunStore:
                     worker_id TEXT NOT NULL,
                     claimed_at TEXT NOT NULL,
                     heartbeat_at TEXT NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS run_steps (
+                    run_id INTEGER NOT NULL,
+                    step_key TEXT NOT NULL,
+                    step_name TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    started_at TEXT,
+                    ended_at TEXT,
+                    duration_ms INTEGER,
+                    business_summary TEXT,
+                    evidence_json TEXT NOT NULL DEFAULT '{}',
+                    error TEXT,
+                    PRIMARY KEY (run_id, step_key)
                 )
                 """
             )
@@ -181,6 +212,70 @@ class RunStore:
             )
         return self.get_run(run_id)
 
+    def upsert_run_step(
+        self,
+        run_id: int,
+        step_key: str,
+        step_name: str,
+        status: str,
+        started_at: str | None = None,
+        ended_at: str | None = None,
+        duration_ms: int | None = None,
+        business_summary: str | None = None,
+        evidence: dict | None = None,
+        error: str | None = None,
+    ) -> RunStepRecord:
+        if not step_key.strip():
+            raise ValueError("step_key is required")
+        if not step_name.strip():
+            raise ValueError("step_name is required")
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO run_steps
+                (run_id, step_key, step_name, status, started_at, ended_at, duration_ms, business_summary, evidence_json, error)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(run_id, step_key) DO UPDATE SET
+                    step_name = excluded.step_name,
+                    status = excluded.status,
+                    started_at = COALESCE(excluded.started_at, run_steps.started_at),
+                    ended_at = excluded.ended_at,
+                    duration_ms = excluded.duration_ms,
+                    business_summary = excluded.business_summary,
+                    evidence_json = excluded.evidence_json,
+                    error = excluded.error
+                """,
+                (
+                    run_id,
+                    step_key,
+                    step_name,
+                    status,
+                    started_at,
+                    ended_at,
+                    duration_ms,
+                    business_summary,
+                    json.dumps(evidence or {}, ensure_ascii=False),
+                    error,
+                ),
+            )
+        steps = self.list_run_steps(run_id)
+        for step in steps:
+            if step.step_key == step_key:
+                return step
+        raise KeyError(f"Run step not found: {run_id}/{step_key}")
+
+    def list_run_steps(self, run_id: int) -> list[RunStepRecord]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM run_steps
+                WHERE run_id = ?
+                ORDER BY COALESCE(started_at, ended_at, '') ASC, rowid ASC
+                """,
+                (run_id,),
+            ).fetchall()
+        return [_step_from_row(row) for row in rows]
+
     def list_runs(self, limit: int = 50) -> list[RunRecord]:
         with self._connect() as connection:
             rows = connection.execute(
@@ -236,6 +331,7 @@ class RunStore:
         with self._connect() as connection:
             count = int(connection.execute("SELECT COUNT(*) FROM runs").fetchone()[0])
             connection.execute("DELETE FROM worker_assignments")
+            connection.execute("DELETE FROM run_steps")
             connection.execute("DELETE FROM runs")
             connection.execute("DELETE FROM sqlite_sequence WHERE name = ?", ("runs",))
         return count
@@ -258,6 +354,21 @@ def _record_from_row(row: sqlite3.Row) -> RunRecord:
         log_file=row["log_file"],
         manifest_path=row["manifest_path"],
         artifacts=json.loads(row["artifacts_json"] or "[]"),
+        error=row["error"],
+    )
+
+
+def _step_from_row(row: sqlite3.Row) -> RunStepRecord:
+    return RunStepRecord(
+        run_id=int(row["run_id"]),
+        step_key=str(row["step_key"]),
+        step_name=str(row["step_name"]),
+        status=str(row["status"]),
+        started_at=row["started_at"],
+        ended_at=row["ended_at"],
+        duration_ms=row["duration_ms"],
+        business_summary=row["business_summary"],
+        evidence_json=json.loads(row["evidence_json"] or "{}"),
         error=row["error"],
     )
 

@@ -11,6 +11,8 @@ Core platform docs:
 - `docs/setup-and-operations.md`: detailed installation, dependency, startup, Chrome CDP, DingTalk, schedule, and troubleshooting guide.
 - `docs/application-development-mechanism.md`: standard lifecycle for adding new automation applications, from Yingdao flow analysis to platform acceptance.
 - `docs/yingdao-app-migration-development-guide.md`: 面向开发同事的影刀应用迁移操作机制，覆盖 Codex 协作、目录隔离、平台接入、验收和 GitHub 提交指令。
+- `docs/automation-platform-v2-observability-design.md`: 自动化平台 V2 开发设计，重点解决 Playwright/Python 任务的流程可见、执行进度、截图证据、Worker 归属和长期维护问题。
+- `docs/server-control-local-worker-deployment.md`: 服务器控制端 + 本机 Worker 两层部署说明，覆盖 release 升级、control-only、Worker 配置和验收标准。
 - `docs/windows-exe-packaging.md`: Windows Worker/launcher packaging path for turning local executors into installable `.exe` or setup packages.
 - `docs/git-github-manual.md`: Git 与 GitHub 手动操作完整手册，覆盖分支、拉取、PR、冲突和代码检查。
 - `docs/enterprise-platform-blueprint.md`: target enterprise architecture, parallel execution, and async export roadmap.
@@ -144,12 +146,40 @@ Use `/settings` to add or update delivery targets, bind a task to a target, save
 - `SPANAI_DINGTALK_CHAT_ID`: target group `chatId`. This is the current tested file-delivery mode.
 - `SPANAI_DINGTALK_ROBOT_CODE`: enterprise robot code for the newer robot `sampleFile` mode.
 - `SPANAI_DINGTALK_OPEN_CONVERSATION_ID`: target group conversation ID for the newer robot `sampleFile` mode.
+- `SPANAI_SCHEDULE_MYSQL_ENABLED`: set to `1` to read the legacy Yingdao schedule table as an external schedule source.
+- `SPANAI_SCHEDULE_MYSQL_HOST`: MySQL host for the legacy schedule table. Keep this out of Git when it is a real production host.
+- `SPANAI_SCHEDULE_MYSQL_PORT`: MySQL port. Defaults to `3306`.
+- `SPANAI_SCHEDULE_MYSQL_USER`: MySQL user for read-only schedule access.
+- `SPANAI_SCHEDULE_MYSQL_PASSWORD`: MySQL password. Keep this out of Git.
+- `SPANAI_SCHEDULE_MYSQL_DATABASE`: MySQL database name that contains the schedule table.
+- `SPANAI_SCHEDULE_MYSQL_QUERY`: read-only SQL query that maps the legacy table to platform fields such as `external_task_id`, `task_name`, `schedule_type`, `time`, `enabled`, `owner`, and `machine`.
 
 ## DingTalk File Delivery
 
 When DingTalk is configured, successful runs upload every generated artifact with DingTalk media upload and send each file to the target group. The platform supports the tested `chatId + media_id` path and the newer enterprise robot `sampleFile` path. If delivery fails, the run is marked failed so the business handoff does not silently miss a file.
 
 Put real credentials in environment variables or an ignored local file such as `.env.local.ps1`; never commit secrets or group identifiers to GitHub.
+
+## Legacy Schedule Table
+
+V2 can display the original Yingdao schedule time stored in MySQL and compare it with the platform registry schedule. This is a read-only integration first: the platform shows whether a migrated task matches the historical schedule, but it does not automatically take over production timing until an administrator confirms the mapping.
+
+The MySQL query should return stable aliases, for example:
+
+```sql
+SELECT
+  id AS external_task_id,
+  task_name,
+  schedule_type,
+  run_time AS time,
+  enabled,
+  owner,
+  machine
+FROM rpa_schedule_tasks
+WHERE deleted = 0;
+```
+
+Real connection details belong in `.env.local.ps1`, server environment variables, or `runtime/local/`; do not commit them.
 
 ## Current Job
 

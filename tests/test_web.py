@@ -7,9 +7,9 @@ from automation_platform.settings import DingtalkSettings, Settings
 from automation_platform.web import create_app
 
 
-def write_finance_registry(script_repo: Path) -> None:
+def write_finance_registry(script_repo: Path, include_script: bool = False, script_enabled: bool = False) -> None:
     registry_dir = script_repo / "registry" / "finance" / "weekly-billing"
-    registry_dir.mkdir(parents=True)
+    registry_dir.mkdir(parents=True, exist_ok=True)
     (registry_dir / "finance-weekly-export.yaml").write_text(
         """
 id: finance-weekly-export
@@ -43,6 +43,40 @@ retry:
 """,
         encoding="utf-8",
     )
+    if not include_script:
+        return
+    settlement_dir = script_repo / "registry" / "finance" / "settlement"
+    settlement_dir.mkdir(parents=True, exist_ok=True)
+    (settlement_dir / "finance-script-export.yaml").write_text(
+        f"""
+id: finance-script-export
+name: 纯脚本导出
+category: finance
+folder: settlement
+description: 从数据库导出文件。
+delivery_target: finance-script-dingtalk
+owner: 财务自动化
+enabled: {str(script_enabled).lower()}
+schedule:
+  type: daily
+  time: "05:00"
+runtime:
+  type: local
+working_directory: .
+command:
+  - python
+  - fake-script.py
+outputs:
+  artifact_root: outputs/script
+resources:
+  - database:qnh-data
+  - delivery:finance-script-dingtalk
+retry:
+  max_attempts: 1
+  retry_interval_seconds: 300
+""",
+        encoding="utf-8",
+    )
 
 
 class FakeRunner:
@@ -63,9 +97,11 @@ def make_client(
     control_only: bool = False,
     worker_token: str | None = None,
     dingtalk: DingtalkSettings | None = None,
+    include_script: bool = False,
+    script_enabled: bool = False,
 ):
     script_repo = tmp_path / "playwright-automations"
-    write_finance_registry(script_repo)
+    write_finance_registry(script_repo, include_script=include_script, script_enabled=script_enabled)
     settings = Settings(
         script_repo=script_repo,
         data_dir=tmp_path / "data",
@@ -109,7 +145,36 @@ def test_api_jobs_returns_business_fields_for_catalog(tmp_path):
     assert job["folder_label"] == "周账单采集"
     assert job["delivery_target"] == "finance-test-dingtalk"
     assert job["schedule_label"] == "每周一 09:00"
+    assert job["task_type"] == "playwright"
+    assert job["task_type_label"] == "页面采集任务"
+    assert job["default_worker"] == "财务执行机 1"
+    assert job["production_status"] == "production_ready"
+    assert job["external_schedule"]["status"] == "disabled"
     assert "淘宝闪购" in job["description"]
+
+
+def test_api_external_schedules_reports_read_only_status(tmp_path):
+    client, _runner = make_client(tmp_path)
+
+    response = client.get("/api/external-schedules")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["source"] == "mysql"
+    assert payload["status"]["status"] == "disabled"
+    assert payload["matches"][0]["platform_label"] == "每周一 09:00"
+    assert payload["matches"][0]["external_label"] == "待接入 MySQL 定时表"
+
+
+def test_api_modules_returns_v2_platform_module_map(tmp_path):
+    client, _runner = make_client(tmp_path)
+
+    response = client.get("/api/modules")
+
+    assert response.status_code == 200
+    modules = response.json()["modules"]
+    assert {module["key"] for module in modules} >= {"catalog", "execution", "evidence", "worker", "schedule"}
+    assert next(module for module in modules if module["key"] == "schedule")["capabilities"]
 
 
 def test_api_jobs_uses_environment_dingtalk_as_delivery_fallback(tmp_path):
@@ -168,6 +233,10 @@ def test_api_job_detail_returns_runs_for_one_job(tmp_path):
     assert response.status_code == 200
     payload = response.json()
     assert payload["job"]["id"] == "finance-weekly-export"
+    assert payload["business_steps"][0]["name"] == "打开淘宝闪购账单页"
+    assert payload["business_steps"][0]["lane_label"] == "页面操作"
+    assert payload["process_flow"]["summary"]["step_count"] == len(payload["business_steps"])
+    assert payload["process_flow"]["edges"][0]["from"] == payload["business_steps"][0]["key"]
     assert payload["runs"][0]["automation_name"] == "财务周数据导出"
 
 
@@ -198,6 +267,24 @@ def test_api_run_dispatches_to_worker_queue_in_control_only_mode(tmp_path):
     assert runner.calls == []
 
 
+def test_api_run_executes_pure_script_on_server_in_control_only_mode(tmp_path):
+    client, runner = make_client(tmp_path, control_only=True, include_script=True)
+
+    response = client.post("/api/jobs/finance-script-export/run")
+
+    assert response.status_code == 400
+    assert "disabled" in response.json()["detail"]
+
+    client, runner = make_client(tmp_path, control_only=True, include_script=True, script_enabled=True)
+
+    response = client.post("/api/jobs/finance-script-export/run")
+
+    assert response.status_code == 200
+    assert response.json()["job_id"] == "finance-script-export"
+    runner.wait_for_call()
+    assert runner.calls == [("finance-script-export", 1)]
+
+
 def test_worker_claim_requires_token_and_marks_run_running(tmp_path):
     client, runner = make_client(tmp_path, control_only=True, worker_token="secret-token")
     run_payload = client.post("/api/jobs/finance-weekly-export/run").json()
@@ -222,6 +309,37 @@ def test_worker_claim_requires_token_and_marks_run_running(tmp_path):
     assert empty.json()["task"] is None
     assert run["status"] == "running"
     assert runner.calls == []
+
+
+def test_worker_can_report_business_step_progress(tmp_path):
+    client, _runner = make_client(tmp_path, control_only=True, worker_token="secret-token")
+    run_payload = client.post("/api/jobs/finance-weekly-export/run").json()
+    headers = {"X-SpanAI-Worker-Token": "secret-token"}
+    client.post("/api/worker/tasks/claim", headers=headers, json={"worker_id": "office-pc-01"})
+
+    response = client.post(
+        f"/api/worker/runs/{run_payload['run_id']}/steps",
+        headers=headers,
+        json={
+            "worker_id": "office-pc-01",
+            "step_key": "step_01_打开淘宝闪购账单页",
+            "step_name": "打开淘宝闪购账单页",
+            "status": "success",
+            "started_at": "2026-06-04T09:00:00+08:00",
+            "ended_at": "2026-06-04T09:00:05+08:00",
+            "duration_ms": 5000,
+            "business_summary": "账单页已打开",
+            "evidence": {"screenshot": "step-01.png"},
+        },
+    )
+    run_detail = client.get(f"/api/runs/{run_payload['run_id']}").json()
+
+    assert response.status_code == 200
+    assert response.json()["step"]["status"] == "success"
+    assert run_detail["business_steps"][0]["status"] == "success"
+    assert run_detail["business_steps"][0]["business_summary"] == "账单页已打开"
+    assert run_detail["execution_visual"]["summary"]["success_count"] == 1
+    assert run_detail["execution_visual"]["current_step"]["name"] == "选择上周一到上周日"
 
 
 def test_worker_uploads_artifacts_and_finishes_server_run(tmp_path):
@@ -294,6 +412,31 @@ def test_api_artifacts_lists_files_generated_by_runs(tmp_path):
     assert artifact_item["name"] == "taobao.xlsx"
     assert artifact_item["automation_name"] == "财务周数据导出"
     assert artifact_item["business_period"] == "2026-05-18 至 2026-05-24"
+
+
+def test_api_evidence_returns_summary_requirements_and_artifacts(tmp_path):
+    client, _runner = make_client(tmp_path)
+    store = client.app.state.store
+    run = store.create_run("finance-weekly-export")
+    artifact = tmp_path / "finance" / "taobao.xlsx"
+    artifact.parent.mkdir()
+    artifact.write_bytes(b"fake excel bytes")
+    manifest = artifact.parent / "manifest.json"
+    manifest.write_text('{"status": "success"}', encoding="utf-8")
+    log_file = artifact.parent / "run.log"
+    log_file.write_text("done", encoding="utf-8")
+    store.mark_running(run.id, log_file)
+    store.finish_run(run.id, status="success", return_code=0, manifest_path=manifest, artifacts=[str(artifact)])
+
+    response = client.get("/api/evidence")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["summary"]["artifact_count"] == 1
+    assert payload["summary"]["manifest_count"] == 1
+    assert payload["summary"]["log_count"] == 1
+    assert {item["key"] for item in payload["requirements"]} >= {"run_log", "manifest", "artifact"}
+    assert payload["artifacts"][0]["name"] == "taobao.xlsx"
 
 
 def test_api_run_detail_links_to_log_manifest_and_artifact_downloads(tmp_path):

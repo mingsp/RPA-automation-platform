@@ -15,7 +15,9 @@ class RegistryError(ValueError):
 class ScheduleConfig:
     type: str
     day_of_week: str | None = None
+    day_of_month: str | None = None
     time: str | None = None
+    cron: str | None = None
 
 
 @dataclass(frozen=True)
@@ -54,6 +56,13 @@ class AutomationJob:
     folder: str | None = None
     description: str | None = None
     delivery_target: str | None = None
+    task_type: str | None = None
+    default_worker: str | None = None
+    maintainer: str | None = None
+    production_status: str | None = None
+    legacy_task_name: str | None = None
+    external_schedule_id: str | None = None
+    steps: tuple[str, ...] = ()
 
     @property
     def resolved_working_directory(self) -> Path:
@@ -118,7 +127,9 @@ def _load_job_file(path: Path, script_repo: Path) -> AutomationJob:
         schedule=ScheduleConfig(
             type=str(schedule_payload.get("type", "")),
             day_of_week=_optional_str(schedule_payload.get("day_of_week")),
+            day_of_month=_optional_str(schedule_payload.get("day_of_month")),
             time=_optional_str(schedule_payload.get("time")),
+            cron=_optional_str(schedule_payload.get("cron")),
         ),
         runtime=RuntimeConfig(type=runtime_type, env=_optional_str(runtime_env)),
         working_directory=Path(str(payload["working_directory"])),
@@ -134,6 +145,13 @@ def _load_job_file(path: Path, script_repo: Path) -> AutomationJob:
         folder=_optional_str(payload.get("folder")),
         description=_optional_str(payload.get("description")),
         delivery_target=_optional_str(payload.get("delivery_target")),
+        task_type=_optional_str(payload.get("task_type")),
+        default_worker=_optional_str(payload.get("default_worker")),
+        maintainer=_optional_str(payload.get("maintainer")),
+        production_status=_optional_str(payload.get("production_status")),
+        legacy_task_name=_optional_str(payload.get("legacy_task_name")),
+        external_schedule_id=_optional_str(payload.get("external_schedule_id")),
+        steps=_string_tuple(payload.get("steps", []), path.name, "steps"),
     )
 
 

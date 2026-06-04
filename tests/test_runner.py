@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -107,6 +108,140 @@ print(json.dumps({
 
     assert record.status == "success"
     assert delivery.calls == [("fake-job", record.id, ["fake.xlsx"])]
+
+
+def test_job_runner_does_not_redeliver_when_manifest_delivery_succeeded(tmp_path):
+    script_repo = tmp_path / "scripts"
+    package = script_repo / "package"
+    package.mkdir(parents=True)
+    fake_script = package / "self_delivered_job.py"
+    fake_script.write_text(
+        """
+import json
+from pathlib import Path
+output = Path("outputs/fake/fake.xlsx")
+output.parent.mkdir(parents=True, exist_ok=True)
+output.write_bytes(b"fake excel bytes")
+manifest = output.with_suffix(".manifest.json")
+manifest.write_text(json.dumps({
+    "status": "success",
+    "output_file": str(output),
+    "delivery": {"enabled": True, "status": "success", "target_route": "task-private-route"}
+}, ensure_ascii=False), encoding="utf-8")
+print(json.dumps({"status": "success", "manifest": str(manifest)}, ensure_ascii=False))
+""",
+        encoding="utf-8",
+    )
+    store = RunStore(tmp_path / "runs.sqlite3")
+    delivery = FakeDelivery()
+    runner = JobRunner(
+        script_repo=script_repo,
+        store=store,
+        log_dir=tmp_path / "logs",
+        delivery=delivery,
+    )
+    job = make_job(script_repo, (sys.executable, str(fake_script.name)))
+
+    record = runner.run_job(job)
+
+    assert record.status == "success"
+    assert delivery.calls == []
+
+
+def test_job_runner_records_pure_script_manifest_and_output_file(tmp_path):
+    script_repo = tmp_path / "scripts"
+    package = script_repo / "package"
+    package.mkdir(parents=True)
+    fake_script = package / "pure_job.py"
+    fake_script.write_text(
+        """
+import json
+from pathlib import Path
+output = Path("outputs/pure/pure.xlsx")
+output.parent.mkdir(parents=True, exist_ok=True)
+output.write_bytes(b"fake excel bytes")
+manifest = output.with_suffix(".manifest.json")
+manifest.write_text(json.dumps({
+    "task_id": "pure-job",
+    "status": "success",
+    "output_file": str(output)
+}, ensure_ascii=False), encoding="utf-8")
+print(json.dumps({"status": "success", "manifest": str(manifest)}, ensure_ascii=False))
+""",
+        encoding="utf-8",
+    )
+    store = RunStore(tmp_path / "runs.sqlite3")
+    runner = JobRunner(script_repo=script_repo, store=store, log_dir=tmp_path / "logs")
+    job = make_job(script_repo, (sys.executable, str(fake_script.name)))
+
+    record = runner.run_job(job)
+
+    assert record.status == "success"
+    assert Path(record.manifest_path) == Path("outputs/pure/pure.manifest.json")
+    assert [Path(item) for item in record.artifacts] == [Path("outputs/pure/pure.xlsx")]
+
+
+def test_job_runner_records_structured_step_events_from_stdout(tmp_path):
+    script_repo = tmp_path / "scripts"
+    package = script_repo / "package"
+    package.mkdir(parents=True)
+    fake_script = package / "step_job.py"
+    fake_script.write_text(
+        """
+import json
+print("SPANAI_STEP_EVENT:" + json.dumps({
+    "step_key": "step_01_open_page",
+    "step_name": "打开页面",
+    "status": "success",
+    "business_summary": "页面已打开",
+    "evidence": {"screenshot": "open-page.png"}
+}, ensure_ascii=False))
+print(json.dumps({"status": "success"}, ensure_ascii=False))
+""",
+        encoding="utf-8",
+    )
+    callbacks = []
+    store = RunStore(tmp_path / "runs.sqlite3")
+    runner = JobRunner(script_repo=script_repo, store=store, log_dir=tmp_path / "logs")
+    job = make_job(script_repo, (sys.executable, str(fake_script.name)))
+
+    record = runner.run_job(job, step_callback=callbacks.append)
+    steps = store.list_run_steps(record.id)
+
+    assert record.status == "success"
+    assert any(step.step_key == "step_01_open_page" and step.status == "success" for step in steps)
+    assert callbacks[0]["business_summary"] == "页面已打开"
+
+
+def test_job_runner_binds_chrome_profile_from_resource_alias(tmp_path, monkeypatch):
+    script_repo = tmp_path / "scripts"
+    package = script_repo / "package"
+    package.mkdir(parents=True)
+    fake_script = package / "profile_job.py"
+    fake_script.write_text(
+        """
+import json
+import os
+print(json.dumps({
+    "status": "success",
+    "chrome_profile": os.environ.get("SPANAI_CHROME_USER_DATA_DIR")
+}, ensure_ascii=False))
+""",
+        encoding="utf-8",
+    )
+    profile_dir = tmp_path / "logged-in-profile"
+    monkeypatch.delenv("SPANAI_CHROME_USER_DATA_DIR", raising=False)
+    monkeypatch.setenv("SPANAI_CHROME_PROFILE_DEFAULT_DIR", str(profile_dir))
+    store = RunStore(tmp_path / "runs.sqlite3")
+    runner = JobRunner(script_repo=script_repo, store=store, log_dir=tmp_path / "logs")
+    job = make_job(script_repo, (sys.executable, str(fake_script.name)))
+    job = AutomationJob(**{**job.__dict__, "resources": ("chrome-profile:default",)})
+
+    record = runner.run_job(job)
+    payload = json.loads(Path(record.log_file).read_text(encoding="utf-8").splitlines()[-1])
+
+    assert record.status == "success"
+    assert payload["chrome_profile"] == str(profile_dir)
 
 
 def test_job_runner_marks_run_failed_when_delivery_fails(tmp_path):

@@ -7,20 +7,25 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   Database,
   Download,
   FileCheck2,
   FolderTree,
   History,
+  HardDrive,
   LayoutDashboard,
   ListTree,
+  MonitorCheck,
   Play,
   RefreshCw,
+  Route as RouteIcon,
   Search,
   Send,
   Settings as SettingsIcon,
   ShieldAlert,
+  TimerReset,
   Users,
 } from 'lucide-react'
 
@@ -110,7 +115,9 @@ function AppLayout() {
             <NavItem to="/" icon={<LayoutDashboard size={20} />} label="工作台" />
             <NavItem to="/apps" icon={<FolderTree size={20} />} label="自动化目录" />
             <NavItem to="/runs" icon={<ListTree size={20} />} label="执行记录" />
-            <NavItem to="/artifacts" icon={<Database size={20} />} label="文件交付" />
+            <NavItem to="/evidence" icon={<Database size={20} />} label="证据中心" />
+            <NavItem to="/workers" icon={<MonitorCheck size={20} />} label="执行电脑" />
+            <NavItem to="/schedules" icon={<TimerReset size={20} />} label="调度中心" />
           </nav>
           <div className="sidebar-footer">
             <NavItem to="/settings" icon={<SettingsIcon size={20} />} label="系统管理" />
@@ -119,11 +126,15 @@ function AppLayout() {
         <main className="main-content">
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/apps" element={<Apps />} />
             <Route path="/apps/:id" element={<AppDetail />} />
             <Route path="/runs" element={<Runs />} />
             <Route path="/runs/:id" element={<RunDetail />} />
-            <Route path="/artifacts" element={<Artifacts />} />
+            <Route path="/evidence" element={<EvidenceCenter />} />
+            <Route path="/artifacts" element={<EvidenceCenter />} />
+            <Route path="/workers" element={<Workers />} />
+            <Route path="/schedules" element={<Schedules />} />
             <Route path="/settings" element={<Settings />} />
           </Routes>
         </main>
@@ -160,11 +171,18 @@ function PageHeader({ title, subtitle, children }) {
 }
 
 function Dashboard() {
+  const navigate = useNavigate()
   const { data: overview, loading } = useApi('/api/overview', null)
   const { data: runData } = useApi('/api/runs', { items: [] }, { interval: 5000 })
+  const { data: workerData } = useApi('/api/workers', { workers: [] }, { interval: 8000 })
+  const { data: scheduleData } = useApi('/api/external-schedules', { status: null, matches: [] }, { interval: 15000 })
+  const { data: moduleData } = useApi('/api/modules', { modules: [] })
   const metrics = overview?.headline_metrics || []
   const directories = overview?.automation_directories || []
   const recentRuns = (runData?.items || []).slice(0, 6)
+  const workers = workerData?.workers || []
+  const scheduleStatus = scheduleData?.status
+  const modules = moduleData?.modules || []
 
   return (
     <>
@@ -172,12 +190,28 @@ function Dashboard() {
       <div className="page-content">
         {loading ? <Skeleton height={118} /> : <MetricGrid metrics={metrics} />}
 
+        <section className="card">
+          <SectionTitle icon={<ClipboardCheck size={20} />} title="平台模块" action={<a className="text-link" href="/schedules">查看调度</a>} />
+          <div className="module-grid">
+            {modules.map((module) => (
+              <button key={module.key} className="module-card" onClick={() => navigate(moduleRoute(module.key))}>
+                <div className="module-card-head">
+                  <strong>{module.name}</strong>
+                  <StatusBadge status={module.maturity === '建设中' ? 'pending' : 'ready'} label={module.maturity} />
+                </div>
+                <span>{module.summary}</span>
+                <small>{module.capabilities?.slice(0, 3).join(' / ')}</small>
+              </button>
+            ))}
+          </div>
+        </section>
+
         <section className="dashboard-grid">
           <div className="card">
             <SectionTitle icon={<FolderTree size={20} />} title="业务目录" />
             <div className="directory-summary">
               {directories.map((directory) => (
-                <button key={directory.key} className="directory-tile" onClick={() => window.history.pushState(null, '', `/apps#${directory.key}`)}>
+                <button key={directory.key} className="directory-tile" onClick={() => navigate(`/apps#${directory.key}`)}>
                   <div>
                     <strong>{directory.name}</strong>
                     <span>{directory.description}</span>
@@ -191,6 +225,31 @@ function Dashboard() {
             </div>
           </div>
 
+          <div className="card">
+            <SectionTitle icon={<Users size={20} />} title="执行电脑" />
+            <div className="assurance-list">
+              {workers.slice(0, 4).map((worker) => (
+                <button className="worker-mini" key={worker.id} onClick={() => navigate('/workers')}>
+                  <div>
+                    <strong>{worker.name}</strong>
+                    <span>{worker.owner} / {worker.task_count} 个任务 / {worker.login_environment}</span>
+                  </div>
+                  <StatusBadge status={worker.status} label={worker.status_label} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="dashboard-grid">
+          <div className="card">
+            <SectionTitle icon={<TimerReset size={20} />} title="MySQL 定时来源" />
+            <div className="schedule-source-card">
+              <StatusBadge status={scheduleStatus?.status} label={scheduleStatus?.status_label || '待配置'} />
+              <strong>{scheduleStatus?.message || '等待接入影刀/历史系统的 MySQL 定时任务表'}</strong>
+              <span>{(scheduleData?.matches || []).filter((item) => item.status === 'matched').length} 个任务已匹配原定时</span>
+            </div>
+          </div>
           <div className="card">
             <SectionTitle icon={<Activity size={20} />} title="运行保障" />
             <div className="assurance-list">
@@ -290,7 +349,10 @@ function Apps() {
                             <tr>
                               <th>任务</th>
                               <th>负责人</th>
+                              <th>类型</th>
+                              <th>执行电脑</th>
                               <th>运行安排</th>
+                              <th>生产状态</th>
                               <th>最近结果</th>
                               <th>交付方式</th>
                               <th>操作</th>
@@ -304,7 +366,10 @@ function Apps() {
                                   <span className="muted-line">{job.description}</span>
                                 </td>
                                 <td>{job.owner}</td>
+                                <td>{job.task_type_label}</td>
+                                <td>{job.default_worker}</td>
                                 <td>{job.schedule}</td>
+                                <td><StatusBadge status={job.production_status} label={job.production_status_label} /></td>
                                 <td><StatusBadge status={job.latest_status} label={job.latest_status_label} /></td>
                                 <td>{job.delivery}</td>
                                 <td>
@@ -338,6 +403,16 @@ function AppDetail() {
   const { data, loading, reload } = useApi(`/api/jobs/${id}`, null)
   const job = data?.job
   const runs = data?.runs || []
+  const businessSteps = data?.business_steps || []
+  const profile = data?.business_profile
+  const executionPolicy = data?.execution_policy
+  const productionChecklist = data?.production_checklist || []
+  const observability = data?.observability_contract || []
+  const riskControls = data?.risk_controls || []
+  const documentationLinks = data?.documentation_links || []
+  const acceptanceCriteria = data?.acceptance_criteria || []
+  const resourceLocks = data?.resource_locks || []
+  const processFlow = data?.process_flow
 
   const runJob = async () => {
     if (!job?.runnable) {
@@ -369,13 +444,98 @@ function AppDetail() {
             <section className="detail-grid">
               <InfoCard icon={<FolderTree size={18} />} label="业务目录" value={job.domain} helper={job.folder_label} />
               <InfoCard icon={<Users size={18} />} label="负责人" value={job.owner} helper="业务侧确认与复盘" />
+              <InfoCard icon={<Activity size={18} />} label="任务类型" value={job.task_type_label} helper={job.default_worker} />
+              <InfoCard icon={<ShieldAlert size={18} />} label="生产状态" value={job.production_status_label} helper="上线状态与阻塞信息" status={job.production_status} />
               <InfoCard icon={<CalendarDays size={18} />} label="运行安排" value={job.schedule_label} helper="按业务规则自动执行" />
               <InfoCard icon={<Send size={18} />} label="文件交付" value={job.delivery_target_name || job.delivery} helper={job.delivery_target_configured ? '成功后自动交付' : '需要在系统管理中配置'} />
             </section>
 
+            <section className="card task-brief">
+              <SectionTitle icon={<ClipboardCheck size={20} />} title="任务档案" />
+              <div className="task-brief-grid">
+                <div className="task-goal">
+                  <span>业务目标</span>
+                  <strong>{profile?.goal || job.description || '暂无业务目标。'}</strong>
+                </div>
+                <KeyValueList items={profile?.task_identity || []} />
+              </div>
+            </section>
+
+            <section className="split-grid">
+              <div className="card">
+                <SectionTitle icon={<RouteIcon size={20} />} title="输入来源" />
+                <SimpleList items={profile?.input_channels || []} />
+              </div>
+              <div className="card">
+                <SectionTitle icon={<FileCheck2 size={20} />} title="输出结果" />
+                <SimpleList items={profile?.output_channels || []} />
+              </div>
+            </section>
+
             <section className="card">
-              <SectionTitle icon={<FileCheck2 size={20} />} title="任务说明" />
-              <p className="body-copy">{job.description || '暂无任务说明。'}</p>
+              <SectionTitle icon={<HardDrive size={20} />} title="执行策略" />
+              <div className="policy-grid">
+                {Object.entries(executionPolicy || {}).map(([key, value]) => (
+                  <div className="policy-item" key={key}>
+                    <span>{policyLabel(key)}</span>
+                    <strong>{value}</strong>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="card">
+              <SectionTitle icon={<TimerReset size={20} />} title="调度来源" />
+              <div className="schedule-compare">
+                <div>
+                  <span>平台计划</span>
+                  <strong>{job.schedule_label}</strong>
+                </div>
+                <div>
+                  <span>MySQL 原计划</span>
+                  <strong>{job.external_schedule?.external_label || '待接入 MySQL 定时表'}</strong>
+                </div>
+                <StatusBadge status={job.external_schedule?.status} label={job.external_schedule?.status_label || '待配置'} />
+              </div>
+              <p className="body-copy">{job.external_schedule?.message || '后续会从影刀/历史系统的 MySQL 定时任务表读取原定时，用于迁移核对和平台接管。'}</p>
+            </section>
+
+            <section className="card">
+              <SectionTitle icon={<RouteIcon size={20} />} title="任务流程蓝图" action={<span className="section-note">{processFlow?.reading_order}</span>} />
+              <ProcessFlowBoard flow={processFlow} fallbackSteps={businessSteps} />
+            </section>
+
+            <section className="split-grid">
+              <div className="card">
+                <SectionTitle icon={<ClipboardCheck size={20} />} title="生产配置清单" />
+                <Checklist items={productionChecklist} />
+              </div>
+              <div className="card">
+                <SectionTitle icon={<Database size={20} />} title="证据要求" />
+                <EvidenceRequirementList items={observability} />
+              </div>
+            </section>
+
+            <section className="split-grid">
+              <div className="card">
+                <SectionTitle icon={<ShieldAlert size={20} />} title="风险控制" />
+                <RiskList items={riskControls} />
+              </div>
+              <div className="card">
+                <SectionTitle icon={<HardDrive size={20} />} title="资源锁" />
+                <ResourceLockList items={resourceLocks} />
+              </div>
+            </section>
+
+            <section className="split-grid">
+              <div className="card">
+                <SectionTitle icon={<FileCheck2 size={20} />} title="文档沉淀" />
+                <DocumentList items={documentationLinks} />
+              </div>
+              <div className="card">
+                <SectionTitle icon={<CheckCircle2 size={20} />} title="验收标准" />
+                <SimpleList items={acceptanceCriteria} />
+              </div>
             </section>
 
             <section className="card">
@@ -413,7 +573,9 @@ function RunDetail() {
   const run = data?.run
   const item = data?.item
   const timeline = data?.timeline || []
+  const businessSteps = data?.business_steps || []
   const artifacts = data?.artifacts || []
+  const executionVisual = data?.execution_visual
 
   return (
     <>
@@ -432,16 +594,24 @@ function RunDetail() {
               <InfoCard icon={<CheckCircle2 size={18} />} label="结束时间" value={formatDate(item.finished_at)} helper={item.finished_at ? '已完成' : '处理中'} />
             </section>
 
+            <section className="card execution-command-card">
+              <SectionTitle icon={<Activity size={20} />} title="执行驾驶舱" action={<StatusBadge status={item.status} label={item.status_label} />} />
+              <ExecutionCommandCenter visual={executionVisual} run={run} />
+            </section>
+
             <section className="card">
-              <SectionTitle icon={<ListTree size={20} />} title="处理进度" />
-              <div className="timeline">
-                {timeline.map((step) => (
-                  <div key={step.key} className={`timeline-step ${timelineStateClass(step.state)}`}>
-                    <div className="timeline-icon">{timelineIcon(step.state)}</div>
-                    <div className="timeline-label">{step.label}</div>
-                    <small>{step.timestamp ? formatDate(step.timestamp) : stateLabel(step.state)}</small>
-                  </div>
-                ))}
+              <SectionTitle icon={<RouteIcon size={20} />} title="执行过程可视化" action={<span className="section-note">按任务蓝图展示当前运行节点、证据和异常位置</span>} />
+              <ExecutionFlowBoard visual={executionVisual} fallbackSteps={businessSteps} />
+            </section>
+
+            <section className="split-grid">
+              <div className="card">
+                <SectionTitle icon={<ListTree size={20} />} title="系统进度" />
+                <SystemTimeline timeline={timeline} />
+              </div>
+              <div className="card">
+                <SectionTitle icon={<Database size={20} />} title="证据回传" />
+                <EvidenceReturnPanel visual={executionVisual} run={run} artifacts={artifacts} />
               </div>
             </section>
 
@@ -475,17 +645,42 @@ function RunDetail() {
   )
 }
 
-function Artifacts() {
-  const { data, loading, reload } = useApi('/api/artifacts', { artifacts: [] })
+function EvidenceCenter() {
+  const { data, loading, reload } = useApi('/api/evidence', { summary: {}, requirements: [], artifacts: [] })
   const artifacts = data?.artifacts || []
+  const summary = data?.summary || {}
+  const requirements = data?.requirements || []
 
   return (
     <>
-      <PageHeader title="文件交付" subtitle="集中查看每次任务产出的最终业务文件">
+      <PageHeader title="证据中心" subtitle="集中查看运行文件、manifest、日志、推送结果和后续截图证据">
         <button className="btn btn-outline" onClick={reload}><RefreshCw size={14} /> 刷新</button>
       </PageHeader>
       <div className="page-content">
+        <section className="detail-grid">
+          <InfoCard icon={<FileCheck2 size={18} />} label="业务文件" value={String(summary.artifact_count ?? 0)} helper="已归档输出文件" />
+          <InfoCard icon={<ClipboardCheck size={18} />} label="Manifest" value={String(summary.manifest_count ?? 0)} helper="运行结果清单" />
+          <InfoCard icon={<ListTree size={18} />} label="日志记录" value={String(summary.log_count ?? 0)} helper="可下载执行日志" />
+          <InfoCard icon={<ShieldAlert size={18} />} label="异常运行" value={String(summary.failed_runs ?? 0)} helper="需要复盘的记录" status={summary.failed_runs ? 'failed' : 'success'} />
+        </section>
+
         <section className="card">
+          <SectionTitle icon={<Database size={20} />} title="证据覆盖要求" />
+          <div className="evidence-grid">
+            {requirements.map((item) => (
+              <div className="evidence-card" key={item.key}>
+                <div>
+                  <strong>{item.name}</strong>
+                  <span>{item.description}</span>
+                </div>
+                <StatusBadge status={item.coverage === '已接入' ? 'success' : 'pending'} label={item.coverage} />
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="card">
+          <SectionTitle icon={<FileCheck2 size={20} />} title="文件和运行证据" />
           {loading ? (
             <Skeleton height={180} />
           ) : artifacts.length ? (
@@ -528,10 +723,121 @@ function Artifacts() {
   )
 }
 
+function Workers() {
+  const { data, loading, reload } = useApi('/api/workers', { summary: {}, workers: [] }, { interval: 8000 })
+  const workers = data?.workers || []
+  const summary = data?.summary || {}
+
+  return (
+    <>
+      <PageHeader title="执行电脑中心" subtitle="按电脑、账号、资源锁和负责任务管理本地执行环境">
+        <button className="btn btn-outline" onClick={reload}><RefreshCw size={14} /> 刷新</button>
+      </PageHeader>
+      <div className="page-content">
+        <section className="detail-grid">
+          <InfoCard icon={<MonitorCheck size={18} />} label="执行电脑" value={String(summary.worker_count ?? 0)} helper="已识别 Worker" />
+          <InfoCard icon={<CheckCircle2 size={18} />} label="可用电脑" value={String(summary.ready_count ?? 0)} helper="当前可接任务" />
+          <InfoCard icon={<Activity size={18} />} label="运行中" value={String(summary.running_count ?? 0)} helper="正在处理任务" />
+          <InfoCard icon={<FolderTree size={18} />} label="绑定任务" value={String(summary.task_count ?? 0)} helper="默认归属任务" />
+        </section>
+
+        <div className="worker-board">
+          {loading ? <Skeleton height={220} /> : workers.map((worker) => (
+            <article className="worker-card" key={worker.id}>
+              <header>
+                <div>
+                  <span>{worker.mode}</span>
+                  <h3>{worker.name}</h3>
+                  <p>{worker.owner} / {worker.login_environment}</p>
+                </div>
+                <StatusBadge status={worker.status} label={worker.status_label} />
+              </header>
+              <div className="worker-stats">
+                <AssuranceItem label="负责任务" value={worker.task_count} />
+                <AssuranceItem label="运行中" value={worker.running_count} />
+                <AssuranceItem label="成功记录" value={worker.success_count} />
+                <AssuranceItem label="异常记录" value={worker.failed_count} />
+              </div>
+              <div className="resource-tags">
+                {worker.resource_tags.map((tag) => <span key={tag}>{tag}</span>)}
+              </div>
+              <div className="worker-task-list">
+                {worker.jobs.map((job) => (
+                  <a key={job.id} href={`/apps/${job.id}`}>
+                    <strong>{job.name}</strong>
+                    <span>{job.task_type_label} / {job.production_status_label}</span>
+                  </a>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </>
+  )
+}
+
+function Schedules() {
+  const { data, loading, reload } = useApi('/api/external-schedules', { status: {}, summary: {}, matches: [] }, { interval: 15000 })
+  const status = data?.status || {}
+  const summary = data?.summary || {}
+  const matches = data?.matches || []
+
+  return (
+    <>
+      <PageHeader title="调度中心" subtitle="对照平台计划和影刀 MySQL 原定时，后续逐步接管生产调度">
+        <button className="btn btn-outline" onClick={reload}><RefreshCw size={14} /> 刷新</button>
+      </PageHeader>
+      <div className="page-content">
+        <section className="detail-grid">
+          <InfoCard icon={<TimerReset size={18} />} label="调度来源" value={status.status_label || '待配置'} helper={status.message || 'MySQL 定时表只读接入'} status={status.status} />
+          <InfoCard icon={<FolderTree size={18} />} label="平台任务" value={String(summary.total ?? 0)} helper="参与对照的任务" />
+          <InfoCard icon={<CheckCircle2 size={18} />} label="一致" value={String(summary.matched ?? 0)} helper="平台计划与原计划一致" />
+          <InfoCard icon={<ShieldAlert size={18} />} label="需确认" value={String((summary.different ?? 0) + (summary.unmatched ?? 0))} helper="未匹配或存在差异" status={(summary.different || summary.unmatched) ? 'pending' : 'success'} />
+        </section>
+
+        <section className="card">
+          <SectionTitle icon={<TimerReset size={20} />} title="调度对照表" />
+          {loading ? <Skeleton height={220} /> : (
+            <table className="table-container">
+              <thead>
+                <tr>
+                  <th>状态</th>
+                  <th>平台计划</th>
+                  <th>MySQL 原计划</th>
+                  <th>原任务</th>
+                  <th>负责人</th>
+                  <th>执行电脑</th>
+                  <th>说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                {matches.map((item, index) => (
+                  <tr key={`${item.external_task_id || 'schedule'}-${index}`}>
+                    <td><StatusBadge status={item.status} label={item.status_label} /></td>
+                    <td>{item.platform_label}</td>
+                    <td>{item.external_label}</td>
+                    <td>{item.external_task_name || item.external_task_id || '未匹配'}</td>
+                    <td>{item.owner || '未记录'}</td>
+                    <td>{item.machine || '未记录'}</td>
+                    <td>{item.message}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      </div>
+    </>
+  )
+}
+
 function Settings() {
   const toast = useToast()
   const { data: overview, reload: reloadOverview } = useApi('/api/overview', null)
   const { data: integrations } = useApi('/api/integrations', { integrations: [] })
+  const { data: workersData } = useApi('/api/workers', { workers: [] }, { interval: 8000 })
+  const { data: scheduleData } = useApi('/api/external-schedules', { status: null, matches: [] }, { interval: 15000 })
   const { reload: reloadEnvironment } = useApi('/api/environment', { browser: null })
   const { data: settingsData, reload: reloadSettings } = useApi('/api/settings', { delivery_targets: [], jobs: [], job_delivery_targets: {} })
   const [targetForm, setTargetForm] = useState({
@@ -701,6 +1007,40 @@ function Settings() {
 
             <div className="settings-card">
               <div className="settings-header">
+                <SectionTitle icon={<Users size={20} />} title="Worker 归属" />
+              </div>
+              <div className="settings-body">
+                <div className="channel-list">
+                  {(workersData?.workers || []).map((worker) => (
+                    <div className="channel-row" key={worker.id}>
+                      <div>
+                        <strong>{worker.name}</strong>
+                        <span>{worker.owner} / {worker.task_count} 个任务 / {worker.running_count} 个运行中</span>
+                      </div>
+                      <StatusBadge status={worker.status} label={worker.status_label} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="settings-card">
+              <div className="settings-header">
+                <SectionTitle icon={<TimerReset size={20} />} title="MySQL 定时任务表" />
+              </div>
+              <div className="settings-body">
+                <div className="channel-row">
+                  <div>
+                    <strong>{scheduleData?.status?.status_label || '待配置'}</strong>
+                    <span>{scheduleData?.status?.message || '用于读取影刀/历史系统中的任务定时。真实连接信息只放本地或服务器私有配置。'}</span>
+                  </div>
+                  <StatusBadge status={scheduleData?.status?.status} label={scheduleData?.status?.status_label || '待配置'} />
+                </div>
+              </div>
+            </div>
+
+            <div className="settings-card">
+              <div className="settings-header">
                 <SectionTitle icon={<Send size={20} />} title="交付通道" />
               </div>
               <div className="settings-body">
@@ -794,6 +1134,337 @@ function RunsTable({ runs, compact = false }) {
   )
 }
 
+function ProcessFlowBoard({ flow, fallbackSteps = [] }) {
+  const nodes = flow?.nodes?.length ? flow.nodes : fallbackSteps
+  const lanes = flow?.lanes?.length ? flow.lanes : lanesFromSteps(nodes)
+  if (!nodes.length) {
+    return <EmptyState title="暂无流程蓝图" text="任务维护业务步骤后，会在这里形成可视化流程。" />
+  }
+  return (
+    <div className="process-flow-shell">
+      <div className="flow-summary-strip">
+        <FlowSummaryItem label="流程节点" value={String(flow?.summary?.step_count ?? nodes.length)} />
+        <FlowSummaryItem label="动作泳道" value={String(flow?.summary?.lane_count ?? lanes.length)} />
+        <FlowSummaryItem label="任务类型" value={flow?.summary?.task_type_label || '自动化任务'} />
+        <FlowSummaryItem label="默认执行" value={flow?.summary?.default_worker || '待分配'} />
+      </div>
+      <div className="flow-board">
+        {lanes.map((lane) => {
+          const laneNodes = nodes.filter((node) => (node.lane || 'script_action') === lane.key)
+          if (!laneNodes.length) return null
+          return (
+            <div className="flow-lane" key={lane.key}>
+              <div className="flow-lane-label">
+                <strong>{lane.label}</strong>
+                <span>{lane.description}</span>
+              </div>
+              <div className="flow-lane-track">
+                {laneNodes.map((node) => (
+                  <FlowNode key={node.key || node.name} node={node} mode="blueprint" />
+                ))}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function ExecutionCommandCenter({ visual, run }) {
+  const summary = visual?.summary || {}
+  const current = visual?.current_step
+  const progress = clampPercent(summary.progress_percent ?? (run?.status === 'success' ? 100 : 0))
+  return (
+    <div className="execution-command">
+      <div className="execution-progress-card">
+        <div className="progress-header">
+          <span>执行进度</span>
+          <strong>{progress}%</strong>
+        </div>
+        <div className="large-progress">
+          <div style={{ width: `${progress}%` }} />
+        </div>
+        <p>{visual?.operator_message || '等待执行电脑上报任务状态。'}</p>
+      </div>
+      <div className="execution-current-card">
+        <span>当前关注节点</span>
+        <strong>{current?.name || '暂无节点'}</strong>
+        <p>{current?.business_summary || current?.expected_result || current?.operator_hint || '运行中会显示当前节点、结果和异常原因。'}</p>
+        {current?.error ? <small className="step-error">{current.error}</small> : null}
+      </div>
+      <div className="execution-kpi-grid">
+        <FlowSummaryItem label="已完成" value={String(summary.success_count ?? 0)} status="success" />
+        <FlowSummaryItem label="运行中" value={String(summary.running_count ?? 0)} status="running" />
+        <FlowSummaryItem label="异常" value={String(summary.failed_count ?? 0)} status="failed" />
+        <FlowSummaryItem label="待执行" value={String(summary.pending_count ?? 0)} status="queued" />
+      </div>
+    </div>
+  )
+}
+
+function ExecutionFlowBoard({ visual, fallbackSteps = [] }) {
+  const nodes = visual?.nodes?.length ? visual.nodes : fallbackSteps
+  const lanes = visual?.lanes?.length ? visual.lanes : lanesFromSteps(nodes)
+  if (!nodes.length) {
+    return <EmptyState title="暂无执行步骤" text="任务开始运行并上报步骤后，会在这里展示动态过程。" />
+  }
+  return (
+    <div className="process-flow-shell runtime-flow">
+      <div className="flow-board">
+        {lanes.map((lane) => {
+          const laneNodes = nodes.filter((node) => (node.lane || 'script_action') === lane.key)
+          if (!laneNodes.length) return null
+          return (
+            <div className="flow-lane" key={lane.key}>
+              <div className="flow-lane-label">
+                <strong>{lane.label}</strong>
+                <span>{lane.description}</span>
+              </div>
+              <div className="flow-lane-track">
+                {laneNodes.map((node) => (
+                  <FlowNode key={node.key || node.name} node={node} mode="runtime" />
+                ))}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function FlowNode({ node, mode }) {
+  const status = node.status || 'pending'
+  const statusLabel = node.status_label || (mode === 'runtime' ? '未开始' : node.stage || '流程节点')
+  return (
+    <article className={`flow-node ${mode} ${status}`}>
+      <div className="flow-node-top">
+        <span className="flow-node-order">{node.order || '-'}</span>
+        <StatusBadge status={status} label={statusLabel} />
+      </div>
+      <strong>{node.name}</strong>
+      <p>{node.business_summary || node.description || node.expected_result}</p>
+      <dl className="flow-node-meta">
+        <div>
+          <dt>预期结果</dt>
+          <dd>{node.expected_result || '完成当前业务动作'}</dd>
+        </div>
+        <div>
+          <dt>证据</dt>
+          <dd>{node.evidence_type || evidenceKeys(node.evidence) || '任务日志'}</dd>
+        </div>
+        <div>
+          <dt>防踩坑</dt>
+          <dd>{node.guardrail || node.operator_hint || '按任务文档执行'}</dd>
+        </div>
+      </dl>
+      {mode === 'runtime' ? (
+        <div className="runtime-node-footer">
+          <span>{node.started_at ? formatDate(node.started_at) : '未开始'}</span>
+          <small>{node.duration_ms ? `${Math.round(node.duration_ms / 1000)} 秒` : evidenceKeys(node.evidence)}</small>
+        </div>
+      ) : null}
+      {node.error ? <small className="step-error">{node.error}</small> : null}
+    </article>
+  )
+}
+
+function SystemTimeline({ timeline }) {
+  return (
+    <div className="timeline compact-timeline">
+      {timeline.map((step) => (
+        <div key={step.key} className={`timeline-step ${timelineStateClass(step.state)}`}>
+          <div className="timeline-icon">{timelineIcon(step.state)}</div>
+          <div className="timeline-label">{step.label}</div>
+          <small>{step.timestamp ? formatDate(step.timestamp) : stateLabel(step.state)}</small>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function EvidenceReturnPanel({ visual, run, artifacts }) {
+  const summary = visual?.summary || {}
+  const rows = [
+    { label: '步骤证据', value: `${summary.evidence_count ?? 0} 个节点`, ok: (summary.evidence_count ?? 0) > 0 },
+    { label: '结果文件', value: `${artifacts.length} 个`, ok: artifacts.length > 0 },
+    { label: 'Manifest', value: summary.has_manifest || run?.manifest_path ? '已回传' : '未回传', ok: summary.has_manifest || run?.manifest_path },
+    { label: '运行日志', value: summary.has_log || run?.log_file ? '已回传' : '未回传', ok: summary.has_log || run?.log_file },
+  ]
+  return (
+    <div className="evidence-return-list">
+      {rows.map((row) => (
+        <div className="evidence-return-row" key={row.label}>
+          <StatusBadge status={row.ok ? 'success' : 'pending'} label={row.ok ? '已具备' : '待回传'} />
+          <div>
+            <strong>{row.label}</strong>
+            <span>{row.value}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function FlowSummaryItem({ label, value, status }) {
+  return (
+    <div className={`flow-summary-item ${status || ''}`}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  )
+}
+
+function lanesFromSteps(steps) {
+  const laneMap = new Map()
+  steps.forEach((step) => {
+    const key = step.lane || 'script_action'
+    if (!laneMap.has(key)) {
+      laneMap.set(key, {
+        key,
+        label: step.lane_label || laneLabel(key),
+        description: '任务流程中的业务动作。',
+      })
+    }
+  })
+  return Array.from(laneMap.values())
+}
+
+function BusinessStepList({ steps, runtime = false }) {
+  if (!steps.length) {
+    return <EmptyState title="暂无业务步骤" text="任务接入 V2 后，会在这里展示可读的业务流程。" />
+  }
+  return (
+    <div className="business-step-list">
+      {steps.map((step) => (
+        <div className="business-step-row" key={step.key || step.name}>
+          <div className="step-order">{step.order || '-'}</div>
+          <div className="step-body">
+            <div className="step-title">
+              <strong>{step.name}</strong>
+              <StatusBadge status={step.status || 'pending'} label={step.status_label || (runtime ? '未开始' : '流程步骤')} />
+            </div>
+            <span>{step.business_summary || step.description || '等待任务运行时上报执行证据。'}</span>
+            {step.error ? <small className="step-error">{step.error}</small> : null}
+            {step.evidence && Object.keys(step.evidence).length ? (
+              <small className="step-evidence">证据：{Object.keys(step.evidence).join('、')}</small>
+            ) : null}
+          </div>
+          <div className="step-time">
+            <span>{step.started_at ? formatDate(step.started_at) : '未开始'}</span>
+            <small>{step.duration_ms ? `${Math.round(step.duration_ms / 1000)} 秒` : ''}</small>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function KeyValueList({ items }) {
+  return (
+    <div className="key-value-list">
+      {items.map((item) => (
+        <div key={item.label}>
+          <span>{item.label}</span>
+          <strong>{item.value}</strong>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function SimpleList({ items }) {
+  if (!items?.length) return <EmptyState title="暂无内容" text="任务补充配置后会显示在这里。" />
+  return (
+    <div className="simple-list">
+      {items.map((item, index) => (
+        <div className="simple-list-row" key={`${item}-${index}`}>
+          <CheckCircle2 size={16} />
+          <span>{item}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Checklist({ items }) {
+  if (!items.length) return <EmptyState title="暂无清单" text="任务接入生产前需要维护上线清单。" />
+  return (
+    <div className="checklist">
+      {items.map((item) => (
+        <div className="checklist-row" key={item.key}>
+          <StatusBadge status={item.status} label={item.status_label} />
+          <div>
+            <strong>{item.label}</strong>
+            <span>{item.detail}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function EvidenceRequirementList({ items }) {
+  if (!items.length) return <EmptyState title="暂无证据要求" text="任务接入后会根据类型生成证据要求。" />
+  return (
+    <div className="requirement-list">
+      {items.map((item) => (
+        <div key={item.key}>
+          <strong>{item.name}</strong>
+          <span>{item.description}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function RiskList({ items }) {
+  if (!items.length) return <EmptyState title="暂无风险" text="当前任务尚未沉淀风险控制项。" />
+  return (
+    <div className="risk-list">
+      {items.map((item) => (
+        <div className="risk-row" key={item.key}>
+          <strong>{item.title}</strong>
+          <span>{item.control}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ResourceLockList({ items }) {
+  if (!items.length) return <EmptyState title="暂无资源锁" text="任务未声明共享资源。" />
+  return (
+    <div className="resource-lock-list">
+      {items.map((item) => (
+        <div className="resource-lock-row" key={item.name}>
+          <span>{item.type}</span>
+          <strong>{item.name}</strong>
+          <small>{item.description}</small>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function DocumentList({ items }) {
+  if (!items.length) return <EmptyState title="暂无文档" text="任务迁移完成后需要补齐 README、Skill 和踩坑记录。" />
+  return (
+    <div className="document-list">
+      {items.map((item) => (
+        <div className="document-row" key={item.label}>
+          <div>
+            <strong>{item.label}</strong>
+            <span>{item.path}</span>
+          </div>
+          <StatusBadge status="pending" label={item.status} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function SectionTitle({ icon, title, action }) {
   return (
     <div className="section-title">
@@ -842,9 +1513,9 @@ function Skeleton({ height }) {
 
 function statusClass(status = '') {
   const value = String(status).toLowerCase()
-  if (['success', 'ready', 'configured'].includes(value)) return 'success'
-  if (['failed', 'error'].includes(value)) return 'error'
-  if (['queued', 'pending', 'not_configured', 'none'].includes(value)) return 'queued'
+  if (['success', 'ready', 'configured', 'matched', 'production_ready', 'scheduled', 'platform_verified'].includes(value)) return 'success'
+  if (['failed', 'error', 'blocked', 'dependency_missing'].includes(value)) return 'error'
+  if (['queued', 'pending', 'not_configured', 'none', 'draft', 'local_verified', 'unmatched', 'different', 'disabled'].includes(value)) return 'queued'
   if (['running'].includes(value)) return 'running'
   return 'queued'
 }
@@ -867,11 +1538,56 @@ function stateLabel(state) {
   return { done: '已完成', failed: '异常', waiting: '处理中', empty: '未开始' }[state] || state
 }
 
+function policyLabel(key) {
+  return {
+    trigger_mode: '触发方式',
+    default_worker: '默认执行电脑',
+    parallel_policy: '并行策略',
+    login_environment: '登录环境',
+    retry_policy: '重试策略',
+    artifact_policy: '证据策略',
+  }[key] || key
+}
+
+function moduleRoute(key) {
+  return {
+    catalog: '/apps',
+    execution: '/runs',
+    evidence: '/evidence',
+    worker: '/workers',
+    schedule: '/schedules',
+    configuration: '/settings',
+  }[key] || '/'
+}
+
 function formatDate(value) {
   if (!value) return '未记录'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleString('zh-CN', { hour12: false })
+}
+
+function clampPercent(value) {
+  const number = Number(value)
+  if (Number.isNaN(number)) return 0
+  return Math.max(0, Math.min(100, number))
+}
+
+function evidenceKeys(evidence) {
+  if (!evidence || typeof evidence !== 'object') return ''
+  return Object.keys(evidence).length ? Object.keys(evidence).join('、') : ''
+}
+
+function laneLabel(key) {
+  return {
+    page_action: '页面操作',
+    wait_download: '等待与下载',
+    script_action: '脚本动作',
+    data_fetch: '数据读取',
+    data_processing: '数据处理',
+    database_write: '数据库写入',
+    delivery: '结果交付',
+  }[key] || key
 }
 
 export default function App() {

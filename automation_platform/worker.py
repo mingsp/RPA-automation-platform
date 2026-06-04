@@ -23,6 +23,9 @@ class WorkerServer(Protocol):
     def upload_file(self, run_id: int, worker_id: str, kind: str, path: Path) -> dict[str, Any]:
         ...
 
+    def report_step(self, run_id: int, worker_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        ...
+
     def finish_run(self, run_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         ...
 
@@ -50,6 +53,14 @@ class WorkerServerClient:
         )
         response.raise_for_status()
         return response.json()["file"]
+
+    def report_step(self, run_id: int, worker_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        response = self._post(
+            f"{self.server_url}/api/worker/runs/{run_id}/steps",
+            json={"worker_id": worker_id, **payload},
+        )
+        response.raise_for_status()
+        return response.json()["step"]
 
     def finish_run(self, run_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         response = self._post(
@@ -103,13 +114,25 @@ class WorkerAgent:
             return True
 
         try:
-            record = self.runner.run_job(job)
+            self._report_business_step(run_id, task, "running")
+            record = self._run_job(job, run_id)
+            self._report_business_step(run_id, task, record.status)
             self._upload_optional(run_id, "log", record.log_file)
-            manifest_path = self._upload_optional(run_id, "manifest", record.manifest_path)
+            manifest_path = self._upload_optional(
+                run_id,
+                "manifest",
+                record.manifest_path,
+                base_dir=job.resolved_working_directory,
+            )
             artifact_paths = [
                 uploaded["path"]
                 for uploaded in (
-                    self._upload_optional(run_id, "artifact", artifact)
+                    self._upload_optional(
+                        run_id,
+                        "artifact",
+                        artifact,
+                        base_dir=job.resolved_working_directory,
+                    )
                     for artifact in (record.artifacts or [])
                 )
                 if uploaded
@@ -126,6 +149,7 @@ class WorkerAgent:
                 },
             )
         except Exception as exc:
+            self._report_business_step(run_id, task, "failed", error=str(exc))
             self.server.finish_run(
                 run_id,
                 {
@@ -139,10 +163,48 @@ class WorkerAgent:
             )
         return True
 
-    def _upload_optional(self, run_id: int, kind: str, path_value: str | None) -> dict[str, Any] | None:
+    def _run_job(self, job: AutomationJob, run_id: int) -> RunRecord:
+        try:
+            return self.runner.run_job(job, step_callback=lambda payload: self._report_step_event(run_id, payload))
+        except TypeError:
+            return self.runner.run_job(job)
+
+    def _report_business_step(self, run_id: int, task: dict[str, Any], status: str, error: str | None = None) -> None:
+        steps = task.get("business_steps") or []
+        if not steps:
+            return
+        first_step = steps[0]
+        payload = {
+            "step_key": first_step.get("key", "task_execution"),
+            "step_name": first_step.get("name", "执行任务"),
+            "status": status,
+            "business_summary": "Worker 已开始执行任务" if status == "running" else "Worker 已完成任务执行",
+            "error": error,
+        }
+        try:
+            self.server.report_step(run_id, self.worker_id, payload)
+        except Exception:
+            return
+
+    def _report_step_event(self, run_id: int, payload: dict[str, Any]) -> None:
+        try:
+            self.server.report_step(run_id, self.worker_id, payload)
+        except Exception:
+            return
+
+    def _upload_optional(
+        self,
+        run_id: int,
+        kind: str,
+        path_value: str | None,
+        *,
+        base_dir: Path | None = None,
+    ) -> dict[str, Any] | None:
         if not path_value:
             return None
         path = Path(path_value)
+        if not path.is_absolute() and base_dir is not None:
+            path = base_dir / path
         if not path.exists() or not path.is_file():
             return None
         return self.server.upload_file(run_id, self.worker_id, kind, path)

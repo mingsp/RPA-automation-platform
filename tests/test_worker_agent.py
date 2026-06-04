@@ -49,6 +49,9 @@ class FakeServerClient:
         self.uploads.append((run_id, worker_id, kind, Path(path).name))
         return {"path": f"/server/run_88/{kind}/{Path(path).name}"}
 
+    def report_step(self, run_id, worker_id, payload):
+        return {"run_id": run_id, "worker_id": worker_id, **payload}
+
     def finish_run(self, run_id, payload):
         self.finished = (run_id, payload)
         return {"run": {"id": run_id, "status": payload["status"]}}

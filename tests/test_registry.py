@@ -128,6 +128,55 @@ retry:
     assert jobs[0].schedule.type == "manual"
 
 
+def test_load_registry_reads_v2_observability_fields(tmp_path):
+    write_registry(
+        tmp_path,
+        """
+id: finance-taobao-eleme-invoice
+name: 淘宝饿了么财务开发票
+category: finance
+folder: invoice
+owner: 财务自动化
+maintainer: 开票维护人
+enabled: false
+task_type: playwright
+default_worker: 财务执行机 1
+production_status: blocked
+legacy_task_name: 饿了么开票
+external_schedule_id: yd-invoice-001
+steps:
+  - 确认浏览器登录环境
+  - 提交发票申请
+schedule:
+  type: monthly
+  day_of_month: "15"
+  time: "09:00"
+runtime:
+  type: local
+working_directory: .
+command:
+  - python
+  - fake.py
+outputs:
+  artifact_root: outputs/invoice
+retry:
+  max_attempts: 1
+  retry_interval_seconds: 60
+""",
+    )
+
+    job = load_registry(tmp_path)[0]
+
+    assert job.task_type == "playwright"
+    assert job.default_worker == "财务执行机 1"
+    assert job.maintainer == "开票维护人"
+    assert job.production_status == "blocked"
+    assert job.legacy_task_name == "饿了么开票"
+    assert job.external_schedule_id == "yd-invoice-001"
+    assert job.steps == ("确认浏览器登录环境", "提交发票申请")
+    assert job.schedule.day_of_month == "15"
+
+
 def test_load_registry_rejects_missing_required_fields(tmp_path):
     write_registry(
         tmp_path,

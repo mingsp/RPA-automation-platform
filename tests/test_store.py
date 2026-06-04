@@ -50,3 +50,27 @@ def test_run_store_records_failures(tmp_path):
     assert failed.return_code == 2
     assert failed.error == "download timeout"
 
+
+def test_run_store_records_business_steps(tmp_path):
+    store = RunStore(tmp_path / "runs.sqlite3")
+    run = store.create_run("finance-weekly-export")
+
+    step = store.upsert_run_step(
+        run.id,
+        step_key="taobao_select_date",
+        step_name="选择账单日期",
+        status="success",
+        started_at="2026-06-04T01:00:00+00:00",
+        ended_at="2026-06-04T01:00:03+00:00",
+        duration_ms=3000,
+        business_summary="已选择上周一到上周日",
+        evidence={"screenshot": "step.png"},
+    )
+    steps = store.list_run_steps(run.id)
+
+    assert step.step_name == "选择账单日期"
+    assert steps[0].status == "success"
+    assert steps[0].evidence_json == {"screenshot": "step.png"}
+
+    assert store.clear_runs() == 1
+    assert store.list_run_steps(run.id) == []

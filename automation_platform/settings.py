@@ -79,6 +79,50 @@ class DingtalkSettings:
 
 
 @dataclass(frozen=True)
+class ExternalScheduleMySQLSettings:
+    enabled: bool = False
+    host: str | None = None
+    port: int = 3306
+    user: str | None = None
+    password: str | None = None
+    database: str | None = None
+    query: str | None = None
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self.enabled and self.host and self.user and self.password and self.database and self.query)
+
+    @property
+    def missing_fields(self) -> tuple[str, ...]:
+        if not self.enabled:
+            return ()
+        missing: list[str] = []
+        if not self.host:
+            missing.append("SPANAI_SCHEDULE_MYSQL_HOST")
+        if not self.user:
+            missing.append("SPANAI_SCHEDULE_MYSQL_USER")
+        if not self.password:
+            missing.append("SPANAI_SCHEDULE_MYSQL_PASSWORD")
+        if not self.database:
+            missing.append("SPANAI_SCHEDULE_MYSQL_DATABASE")
+        if not self.query:
+            missing.append("SPANAI_SCHEDULE_MYSQL_QUERY")
+        return tuple(missing)
+
+    @classmethod
+    def from_env(cls) -> "ExternalScheduleMySQLSettings":
+        return cls(
+            enabled=os.environ.get("SPANAI_SCHEDULE_MYSQL_ENABLED", "0") in {"1", "true", "True"},
+            host=os.environ.get("SPANAI_SCHEDULE_MYSQL_HOST"),
+            port=int(os.environ.get("SPANAI_SCHEDULE_MYSQL_PORT", "3306")),
+            user=os.environ.get("SPANAI_SCHEDULE_MYSQL_USER"),
+            password=os.environ.get("SPANAI_SCHEDULE_MYSQL_PASSWORD"),
+            database=os.environ.get("SPANAI_SCHEDULE_MYSQL_DATABASE"),
+            query=os.environ.get("SPANAI_SCHEDULE_MYSQL_QUERY"),
+        )
+
+
+@dataclass(frozen=True)
 class Settings:
     script_repo: Path = field(default_factory=default_script_repo)
     data_dir: Path = field(default_factory=default_data_dir)
@@ -90,6 +134,7 @@ class Settings:
     timezone: str = "Asia/Shanghai"
     max_parallel_runs: int = 2
     dingtalk: DingtalkSettings = field(default_factory=DingtalkSettings)
+    external_schedule_mysql: ExternalScheduleMySQLSettings = field(default_factory=ExternalScheduleMySQLSettings)
 
     @property
     def database_path(self) -> Path:
@@ -112,4 +157,5 @@ class Settings:
             timezone=os.environ.get("SPANAI_TIMEZONE", "Asia/Shanghai"),
             max_parallel_runs=int(os.environ.get("SPANAI_MAX_PARALLEL_RUNS", "2")),
             dingtalk=DingtalkSettings.from_env(),
+            external_schedule_mysql=ExternalScheduleMySQLSettings.from_env(),
         )
