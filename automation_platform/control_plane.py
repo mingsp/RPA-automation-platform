@@ -121,6 +121,7 @@ STATUS_LABELS = {
     "platform_verified": "平台已验证",
     "production_ready": "可上线",
     "scheduled": "已定时",
+    "manual_guard": "人工盯跑",
     "paused": "已暂停",
     "blocked": "阻塞",
 }
@@ -138,7 +139,7 @@ DEFAULT_WORKER = "财务执行机 1"
 TASK_BLUEPRINTS = {
     "finance-weekly-export": {
         "task_type": "playwright",
-        "production_status": "production_ready",
+        "production_status": "scheduled",
         "default_worker": DEFAULT_WORKER,
         "business_goal": "每周完成淘宝闪购、京东秒送、抖音来客三端财务账单采集、文件处理和钉钉交付。",
         "input_channels": ("三端商家后台登录态", "上周一到上周日账单时间", "任务级钉钉交付目标"),
@@ -158,12 +159,12 @@ TASK_BLUEPRINTS = {
     },
     "finance-taobao-eleme-invoice": {
         "task_type": "playwright",
-        "production_status": "blocked",
+        "production_status": "manual_guard",
         "default_worker": DEFAULT_WORKER,
         "business_goal": "迁移淘宝饿了么财务开票流程，完成指定发票类型的申请、结果记录和后续交付准备。",
         "input_channels": ("饿了么商家后台登录态", "开票总账号权限", "发票抬头和费用类型"),
         "output_channels": ("开票申请结果", "运行结果记录", "后续可交付文件或记录"),
-        "risks": ("账号切换和风控弹窗需要严格复用影刀流程", "发票类型较多，必须保留清晰步骤证据", "当前任务未达到生产上线状态"),
+        "risks": ("账号切换和风控弹窗需要严格复用影刀流程", "发票类型较多，必须保留清晰步骤证据", "发票只能按业务周期开具，生产执行必须人工盯跑"),
         "steps": (
             "确认浏览器登录环境",
             "切换到开票总账号",
@@ -178,42 +179,42 @@ TASK_BLUEPRINTS = {
     },
     "finance-delivery-fee-export": {
         "task_type": "pure_script",
-        "production_status": "local_verified",
+        "production_status": "scheduled",
         "default_worker": "服务器自动执行",
         "business_goal": "从数据库查询并生成美团配送费数据文件，按任务配置推送到目标群。",
         "input_channels": ("数据库只读连接", "业务日期参数", "任务级钉钉交付目标"),
         "output_channels": ("美团配送费 Excel", "钉钉群文件推送回执", "运行结果记录"),
-        "risks": ("生产数据库配置需要上线前切换", "查询口径需要和影刀原脚本保持一致"),
+        "risks": ("生产配置切换后禁止手动误触发", "查询口径需要和影刀原脚本保持一致"),
         "steps": ("确认配送费数据范围", "查询美团配送费数据", "汇总门店配送费", "生成财务文件", "推送到目标群"),
     },
     "finance-cost-price-export": {
         "task_type": "pure_script",
-        "production_status": "local_verified",
+        "production_status": "scheduled",
         "default_worker": "服务器自动执行",
         "business_goal": "从数据库导出美团成本价数据文件，供财务进行成本核对。",
         "input_channels": ("数据库只读连接", "业务日期参数", "任务级钉钉交付目标"),
         "output_channels": ("美团成本价 Excel", "钉钉群文件推送回执", "运行结果记录"),
-        "risks": ("生产数据库配置需要上线前切换", "导出字段和排序需要持续对齐业务样例"),
+        "risks": ("生产配置切换后禁止手动误触发", "导出字段和排序需要持续对齐业务样例"),
         "steps": ("确认成本价数据范围", "查询美团成本价数据", "汇总门店成本价", "生成财务文件", "推送到目标群"),
     },
     "finance-profit-loss-by-channel-ingest": {
         "task_type": "api_ingest",
-        "production_status": "local_verified",
+        "production_status": "scheduled",
         "default_worker": "服务器自动执行",
         "business_goal": "拉取牵牛花盈亏分析分渠道数据，并按日期和门店维度幂等入库。",
         "input_channels": ("牵牛花 _et cookie", "门店列表", "目标 MySQL 测试或生产库"),
         "output_channels": ("分渠道盈亏分析入库结果", "入库行数摘要", "运行结果记录"),
-        "risks": ("必须覆盖 33 天窗口，不能只跑单日", "每日入库要幂等，避免重复数据", "生产库连接需要上线前人工确认"),
+        "risks": ("必须覆盖 33 天窗口，不能只跑单日", "每日入库要幂等，避免重复数据", "生产库写入必须保留日期范围和行数摘要"),
         "steps": ("确认采集日期范围", "获取门店列表", "按天采集分渠道盈亏数据", "校验分渠道数据", "更新分渠道入库结果", "记录入库摘要"),
     },
     "finance-profit-loss-all-channel-ingest": {
         "task_type": "api_ingest",
-        "production_status": "local_verified",
+        "production_status": "scheduled",
         "default_worker": "服务器自动执行",
         "business_goal": "拉取牵牛花盈亏分析全渠道数据，并按日期和门店维度幂等入库。",
         "input_channels": ("牵牛花 _et cookie", "门店列表", "目标 MySQL 测试或生产库"),
         "output_channels": ("全渠道盈亏分析入库结果", "入库行数摘要", "运行结果记录"),
-        "risks": ("必须覆盖 33 天窗口，不能只跑单日", "每日入库要幂等，避免重复数据", "生产库连接需要上线前人工确认"),
+        "risks": ("必须覆盖 33 天窗口，不能只跑单日", "每日入库要幂等，避免重复数据", "生产库写入必须保留日期范围和行数摘要"),
         "steps": ("确认采集日期范围", "获取门店列表", "按天采集全渠道盈亏数据", "校验全渠道数据", "更新全渠道入库结果", "记录入库摘要"),
     },
 }
@@ -304,6 +305,10 @@ class AutomationCard:
     folder: str
     description: str
     owner: str
+    task_type_label: str
+    default_worker: str
+    production_status: str
+    production_status_label: str
     schedule: str
     enabled: bool
     latest_status: str
@@ -698,7 +703,9 @@ def job_acceptance_criteria(job: AutomationJob) -> tuple[str, ...]:
         criteria.append("成功运行后能在文件交付中看到最终业务文件。")
     if task_type(job) == "api_ingest":
         criteria.append("成功运行后能看到写入行数、日期范围和幂等处理摘要。")
-    if production_status(job) not in {"production_ready", "scheduled"}:
+    if production_status(job) == "manual_guard":
+        criteria.append("生产执行前必须完成业务人工确认，并由负责人盯跑。")
+    elif production_status(job) not in {"production_ready", "scheduled"}:
         criteria.append("上线前必须补齐当前生产状态对应的阻塞项。")
     return tuple(criteria)
 
@@ -796,6 +803,10 @@ def build_automation_cards(
             folder=folder_label(job.category, job.folder),
             description=job.description or default_job_description(job),
             owner=job.owner,
+            task_type_label=task_type_label(job),
+            default_worker=default_worker(job),
+            production_status=production_status(job),
+            production_status_label=status_label(production_status(job)),
             schedule=schedule_label(job),
             enabled=job.enabled,
             latest_status=(latest_runs.get(job.id).status if latest_runs.get(job.id) else "none"),

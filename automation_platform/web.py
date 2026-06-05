@@ -531,27 +531,45 @@ def _delivery_target_info(
     config_store: PlatformConfigStore | None,
     settings: Settings | None = None,
 ) -> dict[str, Any]:
+    if _job_writes_database(job):
+        return {
+            "target_id": job.delivery_target,
+            "target_name": _delivery_target_display_name(job.delivery_target),
+            "configured": True,
+        }
     settings_info = _settings_delivery_target_info(job, settings)
     if not config_store:
         return settings_info
     config = config_store.load()
     target_id = config.job_delivery_targets.get(job.id) or job.delivery_target
     target = next((item for item in config.delivery_targets if item.id == target_id), None)
+    if target:
+        return {
+            "target_id": target_id,
+            "target_name": target.name,
+            "configured": target.is_configured,
+        }
     if not target and settings_info["configured"]:
         return settings_info
     return {
         "target_id": target_id,
-        "target_name": target.name if target else "",
-        "configured": target.is_configured if target else False,
+        "target_name": _delivery_target_display_name(target_id),
+        "configured": _declared_delivery_target_ready(job, target_id),
     }
 
 
 def _settings_delivery_target_info(job: AutomationJob, settings: Settings | None) -> dict[str, Any]:
+    if _job_writes_database(job):
+        return {
+            "target_id": job.delivery_target,
+            "target_name": _delivery_target_display_name(job.delivery_target),
+            "configured": True,
+        }
     configured = bool(settings and settings.dingtalk.is_configured)
     return {
         "target_id": job.delivery_target,
-        "target_name": "钉钉文件推送" if configured else "",
-        "configured": configured,
+        "target_name": _delivery_target_display_name(job.delivery_target) if job.delivery_target else ("钉钉文件推送" if configured else ""),
+        "configured": configured or _declared_delivery_target_ready(job, job.delivery_target),
     }
 
 
@@ -647,9 +665,10 @@ def _apply_configured_delivery(
     for directory in overview.get("automation_directories", []):
         for folder in directory.get("folders", []):
             for job_card in folder.get("jobs", []):
+                job = next((item for item in jobs if item.id == job_card.get("id")), None)
                 info = delivery_by_job.get(job_card.get("id"), {})
                 target_name = info.get("target_name")
-                job_card["delivery"] = target_name if info.get("configured") and target_name else "待配置文件推送"
+                job_card["delivery"] = _delivery_summary_for_card(job, info)
                 job_card["delivery_target_id"] = info.get("target_id")
                 job_card["delivery_target_name"] = target_name
                 job_card["delivery_target_configured"] = bool(info.get("configured"))
@@ -670,6 +689,58 @@ def _apply_configured_delivery(
             }
         ]
     return overview
+
+
+def _job_writes_database(job: AutomationJob) -> bool:
+    if task_type(job) == "api_ingest":
+        return True
+    if str(job.delivery_target or "").startswith("database:"):
+        return True
+    return any(resource.startswith("database:") for resource in job.resources) and ("ingest" in job.id or "入库" in job.name)
+
+
+def _declared_delivery_target_ready(job: AutomationJob, target_id: str | None) -> bool:
+    if not target_id:
+        return False
+    if str(target_id).startswith("database:"):
+        return True
+    if production_status(job) in {"scheduled", "production_ready", "platform_verified"}:
+        return True
+    return False
+
+
+def _delivery_target_display_name(target_id: str | None) -> str:
+    names = {
+        "finance-production-dingtalk": "生产财务群文件推送",
+        "finance-test-dingtalk": "测试群文件推送",
+        "finance-delivery-fee-dingtalk": "配送费生产群文件推送",
+        "finance-cost-price-dingtalk": "成本价生产群文件推送",
+        "finance-invoice-dingtalk": "发票结果交付",
+        "database:qnh-profit-loss-by-channel": "数据库入库",
+        "database:qnh-profit-loss-all-channel": "数据库入库",
+    }
+    if not target_id:
+        return ""
+    if target_id in names:
+        return names[target_id]
+    if str(target_id).startswith("database:"):
+        return "数据库入库"
+    if "dingtalk" in str(target_id):
+        return "钉钉文件推送"
+    return str(target_id)
+
+
+def _delivery_summary_for_card(job: AutomationJob | None, info: dict[str, Any]) -> str:
+    if job and _job_writes_database(job):
+        return "数据库入库"
+    if job and production_status(job) == "manual_guard":
+        return "人工确认后交付"
+    target_name = str(info.get("target_name") or "")
+    if info.get("configured") and target_name:
+        return target_name
+    if target_name:
+        return f"{target_name}待配置"
+    return "待配置交付目标"
 
 def _run_to_dict(run: RunRecord) -> dict[str, Any]:
     return {

@@ -126,7 +126,11 @@ def test_api_overview_returns_directory_model_for_frontend(tmp_path):
     assert [plane["key"] for plane in payload["planes"]] == ["control", "execution", "artifact", "delivery"]
     assert payload["automation_directories"][0]["name"] == "财务数据"
     assert payload["automation_directories"][0]["folders"][0]["name"] == "周账单采集"
-    assert payload["automation_directories"][0]["folders"][0]["jobs"][0]["name"] == "财务周数据导出"
+    job = payload["automation_directories"][0]["folders"][0]["jobs"][0]
+    assert job["name"] == "财务周数据导出"
+    assert job["production_status"] == "scheduled"
+    assert job["task_type_label"] == "页面采集任务"
+    assert job["default_worker"] == "财务执行机 1"
     assert payload["automation_directories"][1]["name"] == "实时数据"
     assert payload["automation_directories"][2]["name"] == "T-1 数据"
 
@@ -148,7 +152,7 @@ def test_api_jobs_returns_business_fields_for_catalog(tmp_path):
     assert job["task_type"] == "playwright"
     assert job["task_type_label"] == "页面采集任务"
     assert job["default_worker"] == "财务执行机 1"
-    assert job["production_status"] == "production_ready"
+    assert job["production_status"] == "scheduled"
     assert job["external_schedule"]["status"] == "disabled"
     assert "淘宝闪购" in job["description"]
 
@@ -187,8 +191,60 @@ def test_api_jobs_uses_environment_dingtalk_as_delivery_fallback(tmp_path):
     overview_job = client.get("/api/overview").json()["automation_directories"][0]["folders"][0]["jobs"][0]
 
     assert job["delivery_target_configured"] is True
-    assert job["delivery_target_name"] == "钉钉文件推送"
-    assert overview_job["delivery"] == "钉钉文件推送"
+    assert job["delivery_target_name"] == "测试群文件推送"
+    assert overview_job["delivery"] == "测试群文件推送"
+
+
+def test_api_jobs_labels_database_delivery_without_dingtalk_config(tmp_path):
+    script_repo = tmp_path / "playwright-automations"
+    write_finance_registry(script_repo)
+    settlement_dir = script_repo / "registry" / "finance" / "settlement"
+    settlement_dir.mkdir(parents=True, exist_ok=True)
+    (settlement_dir / "finance-db-ingest.yaml").write_text(
+        """
+id: finance-db-ingest
+name: 财务数据入库
+category: finance
+folder: settlement
+description: 将财务数据写入数据库。
+delivery_target: database:qnh-finance
+owner: 财务自动化
+enabled: true
+task_type: api_ingest
+schedule:
+  type: daily
+  time: "05:00"
+runtime:
+  type: local
+working_directory: .
+command:
+  - python
+  - fake-ingest.py
+outputs:
+  artifact_root: outputs/ingest
+resources:
+  - database:qnh-finance
+retry:
+  max_attempts: 1
+  retry_interval_seconds: 300
+""",
+        encoding="utf-8",
+    )
+    settings = Settings(script_repo=script_repo, data_dir=tmp_path / "data", dingtalk=DingtalkSettings(enabled=False))
+    client = TestClient(create_app(settings=settings, runner=FakeRunner()))
+
+    job = next(item for item in client.get("/api/jobs").json()["jobs"] if item["id"] == "finance-db-ingest")
+    overview_job = next(
+        item
+        for directory in client.get("/api/overview").json()["automation_directories"]
+        for folder in directory["folders"]
+        for item in folder["jobs"]
+        if item["id"] == "finance-db-ingest"
+    )
+
+    assert job["delivery_target_configured"] is True
+    assert job["delivery_target_name"] == "数据库入库"
+    assert overview_job["delivery"] == "数据库入库"
 
 
 def test_api_settings_can_manage_delivery_targets_and_clear_runs(tmp_path):

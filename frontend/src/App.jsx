@@ -447,7 +447,7 @@ function AppDetail() {
               <InfoCard icon={<Activity size={18} />} label="任务类型" value={job.task_type_label} helper={job.default_worker} />
               <InfoCard icon={<ShieldAlert size={18} />} label="生产状态" value={job.production_status_label} helper="上线状态与阻塞信息" status={job.production_status} />
               <InfoCard icon={<CalendarDays size={18} />} label="运行安排" value={job.schedule_label} helper="按业务规则自动执行" />
-              <InfoCard icon={<Send size={18} />} label="文件交付" value={job.delivery_target_name || job.delivery} helper={job.delivery_target_configured ? '成功后自动交付' : '需要在系统管理中配置'} />
+              <InfoCard icon={<Send size={18} />} label="交付方式" value={job.delivery_target_name || job.delivery} helper={deliveryHelper(job)} />
             </section>
 
             <section className="card task-brief">
@@ -1498,6 +1498,12 @@ function StatusBadge({ status, label }) {
   return <span className={`badge ${statusClass(status)}`}>{label || status || '未记录'}</span>
 }
 
+function deliveryHelper(job) {
+  if (job?.production_status === 'manual_guard') return '生产执行前需负责人现场确认'
+  if (job?.delivery_target_configured) return '成功后按任务交付方式自动处理'
+  return '需要在系统管理中配置'
+}
+
 function EmptyState({ title, text }) {
   return (
     <div className="empty-state">
@@ -1515,7 +1521,7 @@ function statusClass(status = '') {
   const value = String(status).toLowerCase()
   if (['success', 'ready', 'configured', 'matched', 'production_ready', 'scheduled', 'platform_verified'].includes(value)) return 'success'
   if (['failed', 'error', 'blocked', 'dependency_missing'].includes(value)) return 'error'
-  if (['queued', 'pending', 'not_configured', 'none', 'draft', 'local_verified', 'unmatched', 'different', 'disabled'].includes(value)) return 'queued'
+  if (['queued', 'pending', 'not_configured', 'none', 'draft', 'local_verified', 'manual_guard', 'unmatched', 'different', 'disabled'].includes(value)) return 'queued'
   if (['running'].includes(value)) return 'running'
   return 'queued'
 }
