@@ -62,19 +62,19 @@ class DingtalkSettings:
         )
 
     @classmethod
-    def from_env(cls) -> "DingtalkSettings":
+    def from_env(cls, prefix: str = "SPANAI_DINGTALK", default_enabled: bool = True) -> "DingtalkSettings":
         return cls(
-            app_key=os.environ.get("SPANAI_DINGTALK_CLIENT_ID")
-            or os.environ.get("SPANAI_DINGTALK_APP_KEY"),
-            app_secret=os.environ.get("SPANAI_DINGTALK_CLIENT_SECRET")
-            or os.environ.get("SPANAI_DINGTALK_APP_SECRET"),
-            robot_code=os.environ.get("SPANAI_DINGTALK_ROBOT_CODE"),
-            open_conversation_id=os.environ.get("SPANAI_DINGTALK_OPEN_CONVERSATION_ID"),
-            chat_id=os.environ.get("SPANAI_DINGTALK_CHAT_ID"),
-            enabled=os.environ.get("SPANAI_DINGTALK_ENABLED", "1") not in {"0", "false", "False"},
-            api_base_url=os.environ.get("SPANAI_DINGTALK_API_BASE_URL", "https://api.dingtalk.com"),
-            oapi_base_url=os.environ.get("SPANAI_DINGTALK_OAPI_BASE_URL", "https://oapi.dingtalk.com"),
-            timeout_seconds=float(os.environ.get("SPANAI_DINGTALK_TIMEOUT_SECONDS", "60")),
+            app_key=os.environ.get(f"{prefix}_CLIENT_ID")
+            or os.environ.get(f"{prefix}_APP_KEY"),
+            app_secret=os.environ.get(f"{prefix}_CLIENT_SECRET")
+            or os.environ.get(f"{prefix}_APP_SECRET"),
+            robot_code=os.environ.get(f"{prefix}_ROBOT_CODE"),
+            open_conversation_id=os.environ.get(f"{prefix}_OPEN_CONVERSATION_ID"),
+            chat_id=os.environ.get(f"{prefix}_CHAT_ID"),
+            enabled=os.environ.get(f"{prefix}_ENABLED", "1" if default_enabled else "0") not in {"0", "false", "False"},
+            api_base_url=os.environ.get(f"{prefix}_API_BASE_URL", "https://api.dingtalk.com"),
+            oapi_base_url=os.environ.get(f"{prefix}_OAPI_BASE_URL", "https://oapi.dingtalk.com"),
+            timeout_seconds=float(os.environ.get(f"{prefix}_TIMEOUT_SECONDS", "60")),
         )
 
 
@@ -131,9 +131,13 @@ class Settings:
     control_only: bool = False
     worker_token: str | None = None
     start_scheduler: bool = False
+    daily_schedules_enabled: bool = False
+    hourly_report_enabled: bool = False
+    hourly_report_minute: int = 0
     timezone: str = "Asia/Shanghai"
     max_parallel_runs: int = 2
     dingtalk: DingtalkSettings = field(default_factory=DingtalkSettings)
+    report_dingtalk: DingtalkSettings = field(default_factory=lambda: DingtalkSettings(enabled=False))
     external_schedule_mysql: ExternalScheduleMySQLSettings = field(default_factory=ExternalScheduleMySQLSettings)
 
     @property
@@ -154,8 +158,12 @@ class Settings:
             control_only=os.environ.get("SPANAI_CONTROL_ONLY", "0") in {"1", "true", "True"},
             worker_token=os.environ.get("SPANAI_WORKER_TOKEN"),
             start_scheduler=os.environ.get("SPANAI_START_SCHEDULER", "0") in {"1", "true", "True"},
+            daily_schedules_enabled=os.environ.get("SPANAI_DAILY_SCHEDULES_ENABLED", "0") in {"1", "true", "True"},
+            hourly_report_enabled=os.environ.get("SPANAI_HOURLY_REPORT_ENABLED", "0") in {"1", "true", "True"},
+            hourly_report_minute=int(os.environ.get("SPANAI_HOURLY_REPORT_MINUTE", "0")),
             timezone=os.environ.get("SPANAI_TIMEZONE", "Asia/Shanghai"),
             max_parallel_runs=int(os.environ.get("SPANAI_MAX_PARALLEL_RUNS", "2")),
             dingtalk=DingtalkSettings.from_env(),
+            report_dingtalk=DingtalkSettings.from_env("SPANAI_REPORT_DINGTALK", default_enabled=False),
             external_schedule_mysql=ExternalScheduleMySQLSettings.from_env(),
         )

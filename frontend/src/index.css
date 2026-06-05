@@ -683,29 +683,23 @@ body {
   line-height: 1.5;
 }
 
-.flow-node-meta {
+.flow-node-result {
   display: grid;
-  gap: 8px;
-  margin: 0;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #f8fafc;
 }
 
-.flow-node-meta div {
-  display: grid;
-  gap: 3px;
-  padding-top: 8px;
-  border-top: 1px dashed #e2e8f0;
-}
-
-.flow-node-meta dt {
+.flow-node-result span {
   color: #64748b;
   font-size: 0.72rem;
   font-weight: 800;
 }
 
-.flow-node-meta dd {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.78rem;
+.flow-node-result strong {
+  color: #0f172a;
+  font-size: 0.82rem;
   line-height: 1.45;
 }
 
@@ -722,6 +716,170 @@ body {
 
 .execution-command-card {
   border-left: 4px solid #2563eb;
+}
+
+.run-log-card {
+  border-left: 4px solid #0f766e;
+}
+
+.run-log-panel {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid #1e293b;
+  border-radius: var(--radius-md);
+  background: #0f172a;
+}
+
+.run-log-panel pre {
+  min-width: 100%;
+  margin: 0;
+  padding: 16px;
+  color: #dbeafe;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.78rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.flow-maintenance {
+  display: grid;
+  gap: 16px;
+}
+
+.flow-maintenance-head {
+  display: grid;
+  grid-template-columns: minmax(360px, 1fr) minmax(280px, 420px);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.flow-maintenance-head > div:first-child {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.flow-maintenance-head span,
+.failure-actions span,
+.failure-log-summary span,
+.diagnostic-step span {
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.flow-maintenance-head strong {
+  color: var(--text-primary);
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.flow-maintenance-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.flow-layer-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.flow-maintenance.compact .flow-layer-grid {
+  grid-template-columns: repeat(2, minmax(220px, 1fr));
+}
+
+.flow-layer-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+
+.flow-layer-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.flow-layer-top strong {
+  color: var(--text-primary);
+  font-size: 0.98rem;
+}
+
+.flow-layer-card p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.flow-layer-card dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.flow-layer-card dt {
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.flow-layer-card dd {
+  margin: 2px 0 0;
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.failure-diagnostic {
+  display: grid;
+  gap: 14px;
+}
+
+.failure-grid,
+.failure-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.diagnostic-step,
+.failure-actions > div,
+.failure-log-summary {
+  display: grid;
+  gap: 6px;
+  padding: 13px;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+
+.diagnostic-step strong,
+.failure-actions strong,
+.failure-log-summary strong {
+  color: #7f1d1d;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.diagnostic-step small,
+.failure-log-summary li {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.failure-log-summary ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-left: 18px;
 }
 
 .execution-command {

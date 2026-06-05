@@ -48,6 +48,30 @@ def make_invoice_job(tmp_path: Path) -> AutomationJob:
     )
 
 
+def make_t1_profit_loss_job(tmp_path: Path) -> AutomationJob:
+    return AutomationJob(
+        id="finance-profit-loss-by-channel-ingest",
+        name="牵牛花_盈亏分析分渠道数据_入库",
+        category="t1",
+        owner="财务自动化",
+        enabled=True,
+        schedule=ScheduleConfig(type="manual"),
+        runtime=RuntimeConfig(type="local"),
+        working_directory=Path("packages/finance-processing"),
+        command=("python3", "scripts/run_profit_loss_by_channel_ingest.py"),
+        outputs=OutputConfig(artifact_root=Path("packages/finance-processing/outputs")),
+        retry=RetryConfig(max_attempts=1, retry_interval_seconds=300),
+        source_file=tmp_path / "registry" / "t1" / "profit-loss" / "finance-profit-loss-by-channel-ingest.yaml",
+        script_repo=tmp_path,
+        resources=("api:qnh-profit-loss", "database:qnh-data"),
+        folder="profit-loss",
+        task_type="api_ingest",
+        production_status="paused",
+        default_worker="服务器自动执行",
+        description="从牵牛花接口采集盈亏分析分渠道数据，并按日期和门店类别幂等写入数据库。",
+    )
+
+
 def test_platform_overview_exposes_enterprise_planes(tmp_path):
     store = RunStore(tmp_path / "runs.sqlite3")
     run = store.create_run("finance-weekly-export")
@@ -156,6 +180,23 @@ def test_automation_directories_use_business_folder_labels_for_multiple_finance_
     finance = directories[0]
     assert [folder.name for folder in finance.folders[:2]] == ["周账单采集", "发票管理"]
     assert [folder.key for folder in finance.folders[:2]] == ["weekly-billing", "invoice"]
+
+
+def test_profit_loss_ingest_task_is_grouped_under_t1_profit_loss(tmp_path):
+    job = make_t1_profit_loss_job(tmp_path)
+
+    directories = build_automation_directories(
+        jobs=[job],
+        latest_runs={job.id: None},
+        settings=Settings(script_repo=tmp_path, data_dir=tmp_path / "data"),
+    )
+
+    t1 = next(directory for directory in directories if directory.key == "t1")
+    assert t1.name == "T-1 数据"
+    assert t1.automation_count == 1
+    assert t1.folders[0].key == "profit-loss"
+    assert t1.folders[0].name == "盈亏分析入库"
+    assert t1.folders[0].jobs[0].name == "牵牛花_盈亏分析分渠道数据_入库"
 
 
 def test_run_timeline_marks_finished_run_steps(tmp_path):

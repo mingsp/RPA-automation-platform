@@ -23,6 +23,7 @@ from .control_plane import (
     job_business_profile,
     job_documentation_links,
     job_execution_policy,
+    job_flow_maintenance,
     job_observability_contract,
     job_process_flow,
     job_production_checklist,
@@ -32,6 +33,7 @@ from .control_plane import (
     production_status,
     run_business_steps,
     run_execution_visual,
+    run_failure_diagnostic,
     run_timeline,
     schedule_label,
     status_label,
@@ -42,6 +44,7 @@ from .dispatcher import RunDispatcher
 from .delivery.routing import RoutedRunDelivery
 from .environment import check_cdp_endpoint
 from .external_schedule import ExternalScheduleProvider
+from .hourly_report import HourlyRunReporter
 from .platform_config import PlatformConfigStore
 from .registry import AutomationJob, load_registry
 from .runner import JobRunner
@@ -72,15 +75,21 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
     )
     dispatcher = dispatcher or RunDispatcher(store=store, runner=runner, max_workers=settings.max_parallel_runs)
     scheduler_dispatcher = _build_scheduler_dispatcher(jobs_by_id, store, dispatcher, settings)
-    scheduler = configure_scheduler(jobs, scheduler_dispatcher, settings.timezone) if settings.start_scheduler else None
+    scheduler = configure_scheduler(jobs, scheduler_dispatcher, settings) if settings.start_scheduler else None
+    hourly_reporter = HourlyRunReporter(store=store, jobs_by_id=jobs_by_id, settings=settings)
+    hourly_report_scheduler = _build_hourly_report_scheduler(hourly_reporter, settings)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         if scheduler:
             scheduler.start()
+        if hourly_report_scheduler:
+            hourly_report_scheduler.start()
         try:
             yield
         finally:
+            if hourly_report_scheduler:
+                hourly_report_scheduler.shutdown(wait=False)
             if scheduler:
                 scheduler.shutdown(wait=False)
             dispatcher.shutdown()
@@ -94,9 +103,12 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
     app.state.schedule_provider = schedule_provider
     app.state.runner = runner
     app.state.dispatcher = dispatcher
+    app.state.hourly_reporter = hourly_reporter
 
     if scheduler:
         app.state.scheduler = scheduler
+    if hourly_report_scheduler:
+        app.state.hourly_report_scheduler = hourly_report_scheduler
 
     @app.get("/runs/{run_id}/artifacts/{artifact_index}/download")
     def download_artifact(run_id: int, artifact_index: int) -> FileResponse:
@@ -136,6 +148,7 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
             "job": _job_to_dict(job, card, config_store, settings),
             "business_steps": list(business_steps_for_job(job)),
             "process_flow": job_process_flow(job),
+            "flow_maintenance": job_flow_maintenance(job),
             "business_profile": job_business_profile(job),
             "execution_policy": job_execution_policy(job),
             "observability_contract": list(job_observability_contract(job)),
@@ -211,7 +224,7 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
         kind = _required_text(request.query_params.get("kind"), "kind")
         filename = _safe_filename(_required_text(request.query_params.get("filename"), "filename"))
         _assert_worker_owns_run(store, run_id, worker_id)
-        if kind not in {"artifact", "manifest", "log"}:
+        if kind not in {"artifact", "manifest", "log", "screenshot"}:
             raise HTTPException(status_code=400, detail=f"Unsupported worker upload kind: {kind}")
         content = await request.body()
         path = _worker_upload_path(settings, store.get_run(run_id), kind, filename)
@@ -258,8 +271,10 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
             "run": _run_to_dict(run),
             "item": run_item.__dict__,
             "timeline": [step.__dict__ for step in run_timeline(run)],
-            "business_steps": list(run_business_steps(job, recorded_steps)),
+            "business_steps": list(run_business_steps(job, recorded_steps, run)),
             "execution_visual": run_execution_visual(run, job, recorded_steps),
+            "flow_maintenance": job_flow_maintenance(job),
+            "failure_diagnostic": run_failure_diagnostic(run, job, recorded_steps),
             "artifacts": [
                 {
                     "index": index,
@@ -269,6 +284,7 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
                 for index, artifact in enumerate(run.artifacts or [])
             ],
             "log_download_url": f"/runs/{run.id}/log/download" if run.log_file else None,
+            "log_preview": _read_log(run.log_file),
             "manifest_download_url": f"/runs/{run.id}/manifest/download" if run.manifest_path else None,
         }
 
@@ -295,6 +311,17 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
             "requirements": _evidence_requirements(jobs),
             "artifacts": artifact_items,
         }
+
+    @app.get("/api/reports/hourly")
+    def api_hourly_report_preview() -> dict[str, Any]:
+        report = hourly_reporter.build_report()
+        return report.to_dict()
+
+    @app.post("/api/reports/hourly/send")
+    async def api_hourly_report_send(request: Request) -> dict[str, Any]:
+        payload = await _optional_json(request)
+        report = hourly_reporter.send_report(include_empty=bool(payload.get("include_empty")))
+        return report.to_dict()
 
     @app.get("/api/integrations")
     def api_integrations() -> dict[str, Any]:
@@ -448,6 +475,24 @@ def _build_scheduler_dispatcher(
     if not settings.control_only:
         return dispatcher
     return _HybridSchedulerDispatcher(store, dispatcher, control_only=True)
+
+
+def _build_hourly_report_scheduler(hourly_reporter: HourlyRunReporter, settings: Settings):
+    if not settings.hourly_report_enabled:
+        return None
+    from apscheduler.schedulers.background import BackgroundScheduler
+    from apscheduler.triggers.cron import CronTrigger
+
+    minute = max(0, min(59, settings.hourly_report_minute))
+    scheduler = BackgroundScheduler(timezone=settings.timezone)
+    scheduler.add_job(
+        hourly_reporter.send_report,
+        trigger=CronTrigger(minute=minute, timezone=settings.timezone),
+        id="hourly_run_report",
+        replace_existing=True,
+        misfire_grace_time=300,
+    )
+    return scheduler
 
 
 def _job_requires_worker(job: AutomationJob) -> bool:
@@ -624,6 +669,14 @@ def _string_list(value: Any) -> list[str]:
     return [str(item).strip() for item in value if str(item).strip()]
 
 
+async def _optional_json(request: Request) -> dict[str, Any]:
+    try:
+        payload = await request.json()
+    except Exception:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
 def _safe_filename(value: str) -> str:
     name = Path(value).name
     if not name or name in {".", ".."}:
@@ -636,6 +689,8 @@ def _worker_upload_path(settings: Settings, run: RunRecord, kind: str, filename:
         return Path(run.log_file) if run.log_file else settings.log_dir / f"run_{run.id}_{run.job_id}.worker.log"
     if kind == "manifest":
         return settings.data_dir / "worker-files" / f"run_{run.id}" / "manifest" / filename
+    if kind == "screenshot":
+        return settings.data_dir / "worker-files" / f"run_{run.id}" / "screenshots" / filename
     return settings.data_dir / "worker-files" / f"run_{run.id}" / "artifacts" / filename
 
 

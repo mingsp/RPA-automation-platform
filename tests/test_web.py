@@ -167,7 +167,7 @@ def test_api_external_schedules_reports_read_only_status(tmp_path):
     assert payload["source"] == "mysql"
     assert payload["status"]["status"] == "disabled"
     assert payload["matches"][0]["platform_label"] == "每周一 09:00"
-    assert payload["matches"][0]["external_label"] == "待接入 MySQL 定时表"
+    assert payload["matches"][0]["external_label"] == "待接入历史定时表"
 
 
 def test_api_modules_returns_v2_platform_module_map(tmp_path):
@@ -293,6 +293,13 @@ def test_api_job_detail_returns_runs_for_one_job(tmp_path):
     assert payload["business_steps"][0]["lane_label"] == "页面操作"
     assert payload["process_flow"]["summary"]["step_count"] == len(payload["business_steps"])
     assert payload["process_flow"]["edges"][0]["from"] == payload["business_steps"][0]["key"]
+    assert payload["flow_maintenance"]["summary"]["title"] == "任务流程维护"
+    assert [layer["key"] for layer in payload["flow_maintenance"]["layers"]] == [
+        "blueprint",
+        "runtime",
+        "evidence",
+        "failure_replay",
+    ]
     assert payload["runs"][0]["automation_name"] == "财务周数据导出"
 
 
@@ -398,6 +405,103 @@ def test_worker_can_report_business_step_progress(tmp_path):
     assert run_detail["execution_visual"]["current_step"]["name"] == "选择上周一到上周日"
 
 
+def test_successful_run_collapses_stale_running_step_and_summarizes_evidence(tmp_path):
+    client, _runner = make_client(tmp_path)
+    store = client.app.state.store
+    run = store.create_run("finance-weekly-export")
+    log_file = tmp_path / "run.log"
+    log_file.write_text("done", encoding="utf-8")
+    store.mark_running(run.id, log_file)
+    store.upsert_run_step(
+        run.id,
+        step_key="profit_loss_ingest_start",
+        step_name="确认入库范围",
+        status="running",
+        business_summary="开始处理盈亏分析，覆盖 2026-05-02 至 2026-06-03。",
+        evidence={
+            "date_start": "2026-05-02",
+            "date_end": "2026-06-03",
+            "days": 33,
+            "total_inserted_rows": 128,
+        },
+    )
+    store.finish_run(run.id, status="success", return_code=0)
+
+    response = client.get(f"/api/runs/{run.id}")
+
+    assert response.status_code == 200
+    detail = response.json()
+    step = next(item for item in detail["business_steps"] if item["name"] == "确认入库范围")
+    assert step["status"] == "success"
+    assert step["status_label"] == "成功"
+    assert step["evidence_summary"] == "周期：2026-05-02 至 2026-06-03；天数：33；写入：128 行"
+    assert detail["execution_visual"]["summary"]["running_count"] == 0
+
+
+def test_failed_run_returns_failure_diagnostic(tmp_path):
+    client, _runner = make_client(tmp_path)
+    store = client.app.state.store
+    run = store.create_run("finance-weekly-export")
+    log_file = tmp_path / "run.log"
+    log_file.write_text("INFO start\nERROR 页面弹窗阻断\nTraceback detail\n", encoding="utf-8")
+    store.mark_running(run.id, log_file)
+    store.upsert_run_step(
+        run.id,
+        step_key="step_01_打开淘宝闪购账单页",
+        step_name="打开淘宝闪购账单页",
+        status="success",
+        business_summary="账单页已打开",
+    )
+    store.upsert_run_step(
+        run.id,
+        step_key="step_04_搜索并提交淘宝导出",
+        step_name="搜索并提交淘宝导出",
+        status="failed",
+        business_summary="提交导出时页面异常",
+        error="页面弹窗阻断",
+    )
+    store.finish_run(run.id, status="failed", return_code=1, error="页面弹窗阻断")
+
+    response = client.get(f"/api/runs/{run.id}")
+
+    assert response.status_code == 200
+    diagnostic = response.json()["failure_diagnostic"]
+    assert diagnostic["has_failure"] is True
+    assert diagnostic["failed_step"]["name"] == "搜索并提交淘宝导出"
+    assert diagnostic["last_success_step"]["name"] == "打开淘宝闪购账单页"
+    assert "重复导出" in diagnostic["retry_risk"]
+    assert diagnostic["log_summary"]["available"] is True
+    assert "页面弹窗阻断" in diagnostic["log_summary"]["summary"]
+
+
+def test_hourly_report_previews_recent_success_and_failure_runs(tmp_path):
+    client, _runner = make_client(tmp_path)
+    store = client.app.state.store
+    success = store.create_run("finance-weekly-export")
+    success_log = tmp_path / "success.log"
+    success_log.write_text("ok", encoding="utf-8")
+    store.mark_running(success.id, success_log)
+    store.finish_run(success.id, status="success", return_code=0, artifacts=[str(tmp_path / "out.xlsx")])
+    failed = store.create_run("finance-weekly-export")
+    failed_log = tmp_path / "failed.log"
+    failed_log.write_text("start\n异常原因：下载失败\n", encoding="utf-8")
+    store.mark_running(failed.id, failed_log)
+    store.finish_run(failed.id, status="failed", return_code=1, error="下载失败")
+
+    response = client.get("/api/reports/hourly")
+    send_response = client.post("/api/reports/hourly/send")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total_count"] == 2
+    assert payload["success_count"] == 1
+    assert payload["failed_count"] == 1
+    failed_item = next(item for item in payload["items"] if item["status"] == "failed")
+    assert failed_item["failure_summary"] == "下载失败"
+    assert "异常原因" in failed_item["log_excerpt"][0]
+    assert send_response.json()["send_status"] == "not_configured"
+
+
 def test_worker_uploads_artifacts_and_finishes_server_run(tmp_path):
     client, _runner = make_client(tmp_path, control_only=True, worker_token="secret-token")
     run_payload = client.post("/api/jobs/finance-weekly-export/run").json()
@@ -416,6 +520,12 @@ def test_worker_uploads_artifacts_and_finishes_server_run(tmp_path):
         params={"worker_id": "office-pc-01", "kind": "manifest", "filename": "manifest.json"},
         content=b'{"status":"success","week_start":"2026-05-18","week_end":"2026-05-24"}',
     )
+    screenshot_response = client.post(
+        f"/api/worker/runs/{run_payload['run_id']}/upload",
+        headers=headers,
+        params={"worker_id": "office-pc-01", "kind": "screenshot", "filename": "step-01.png"},
+        content=b"png-bytes",
+    )
     finish_response = client.post(
         f"/api/worker/runs/{run_payload['run_id']}/finish",
         headers=headers,
@@ -432,6 +542,8 @@ def test_worker_uploads_artifacts_and_finishes_server_run(tmp_path):
 
     assert artifact_response.status_code == 200
     assert finish_response.status_code == 200
+    assert screenshot_response.status_code == 200
+    assert screenshot_response.json()["file"]["kind"] == "screenshot"
     assert run_detail["run"]["status"] == "success"
     assert run_detail["item"]["business_period"] == "2026-05-18 至 2026-05-24"
     assert download.content == b"excel-bytes"
@@ -522,6 +634,7 @@ def test_api_run_detail_links_to_log_manifest_and_artifact_downloads(tmp_path):
     assert [step["label"] for step in payload["timeline"]] == ["排队", "执行", "完成", "文件"]
     assert payload["artifacts"][0]["download_url"] == f"/runs/{run.id}/artifacts/0/download"
     assert payload["log_download_url"] == f"/runs/{run.id}/log/download"
+    assert payload["log_preview"] == "real execution log"
     assert payload["manifest_download_url"] == f"/runs/{run.id}/manifest/download"
 
 

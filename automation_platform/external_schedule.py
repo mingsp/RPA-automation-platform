@@ -55,7 +55,7 @@ class ExternalScheduleProvider:
                 "configured": False,
                 "status": "disabled",
                 "status_label": "未启用",
-                "message": "尚未启用 MySQL 定时任务表读取。",
+                "message": "尚未启用历史定时任务表读取。",
             }
         if not self.settings.is_configured:
             return {
@@ -63,7 +63,7 @@ class ExternalScheduleProvider:
                 "configured": False,
                 "status": "not_configured",
                 "status_label": "待配置",
-                "message": "MySQL 定时任务表连接或查询未配置完整。",
+                "message": "历史定时任务表连接或查询未配置完整。",
                 "missing_fields": list(self.settings.missing_fields),
             }
         if _load_pymysql() is None:
@@ -72,7 +72,7 @@ class ExternalScheduleProvider:
                 "configured": False,
                 "status": "dependency_missing",
                 "status_label": "缺少依赖",
-                "message": "需要安装 PyMySQL 后才能读取 MySQL 定时任务表。",
+                "message": "需要补齐数据库读取组件后才能读取历史定时任务表。",
                 "missing_dependency": "PyMySQL",
             }
         return {
@@ -80,7 +80,7 @@ class ExternalScheduleProvider:
             "configured": True,
             "status": "configured",
             "status_label": "已配置",
-            "message": "MySQL 定时任务表读取已配置。",
+            "message": "历史定时任务表读取已配置。",
         }
 
     def records(self) -> list[ExternalScheduleRecord]:
@@ -114,7 +114,7 @@ class ExternalScheduleProvider:
                 status=status["status"],
                 status_label=status["status_label"],
                 platform_label=platform_label,
-                external_label="待接入 MySQL 定时表",
+                external_label="待接入历史定时表",
                 message=status.get("message"),
             )
         records = self.records()
@@ -125,8 +125,8 @@ class ExternalScheduleProvider:
                 status="unmatched",
                 status_label="未匹配",
                 platform_label=platform_label,
-                external_label="未找到对应影刀定时",
-                message="未通过 external_schedule_id、legacy_task_name 或任务名称匹配到 MySQL 定时记录。",
+                external_label="未找到对应历史定时",
+                message="未通过任务标识、原任务名称或任务名称匹配到历史定时记录。",
             )
         external_label = _external_label(match)
         return ScheduleMatch(
@@ -139,7 +139,7 @@ class ExternalScheduleProvider:
             external_task_name=match.task_name,
             owner=match.owner,
             machine=match.machine,
-            message="MySQL 定时与平台计划一致。" if external_label == platform_label else "MySQL 定时与平台计划不同，请人工确认是否采用原影刀时间。",
+            message="历史定时与平台计划一致。" if external_label == platform_label else "历史定时与平台计划不同，请人工确认是否采用原计划时间。",
         )
 
 

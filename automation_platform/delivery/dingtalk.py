@@ -169,6 +169,120 @@ class DingtalkFileDelivery:
         return str(message_id)
 
 
+class DingtalkMessageDelivery:
+    def __init__(
+        self,
+        settings: DingtalkSettings,
+        http_client: httpx.Client | None = None,
+    ) -> None:
+        if not settings.is_configured:
+            missing = ", ".join(settings.missing_fields)
+            raise DingtalkDeliveryError(f"DingTalk message delivery is not configured: {missing}")
+        self.settings = settings
+        self.http_client = http_client or httpx.Client(timeout=settings.timeout_seconds)
+
+    def send_text(self, content: str) -> str:
+        access_token = self._get_access_token()
+        if self.settings.robot_code and self.settings.open_conversation_id:
+            return self._send_robot_text_message(access_token, content)
+        if self.settings.chat_id:
+            return self._send_chat_text_message(access_token, content)
+        raise DingtalkDeliveryError("DingTalk target is missing group information")
+
+    def send_markdown(self, title: str, content: str) -> str:
+        access_token = self._get_access_token()
+        if self.settings.robot_code and self.settings.open_conversation_id:
+            return self._send_robot_markdown_message(access_token, title, content)
+        return self.send_text(f"{title}\n{content}")
+
+    def _get_access_token(self) -> str:
+        response = _post(
+            self.http_client,
+            "get DingTalk access token",
+            f"{self.settings.api_base_url}/v1.0/oauth2/accessToken",
+            json={
+                "appKey": self.settings.app_key,
+                "appSecret": self.settings.app_secret,
+            },
+        )
+        payload = _json_response(response, "get DingTalk access token")
+        access_token = payload.get("accessToken")
+        if not access_token:
+            raise DingtalkDeliveryError(f"DingTalk access token response missing accessToken: {payload}")
+        return str(access_token)
+
+    def _send_robot_text_message(self, access_token: str, content: str) -> str:
+        response = _post(
+            self.http_client,
+            "send DingTalk run report",
+            f"{self.settings.api_base_url}/v1.0/robot/groupMessages/send",
+            headers={"x-acs-dingtalk-access-token": access_token},
+            json={
+                "msgKey": "sampleText",
+                "msgParam": json.dumps({"content": content}, ensure_ascii=False),
+                "openConversationId": self.settings.open_conversation_id,
+                "robotCode": self.settings.robot_code,
+            },
+        )
+        payload = _json_response(response, "send DingTalk run report")
+        process_query_key = payload.get("processQueryKey")
+        if not process_query_key:
+            code = payload.get("code") or payload.get("errcode")
+            message = payload.get("message") or payload.get("errmsg") or payload
+            raise DingtalkDeliveryError(f"DingTalk text message failed: {code} {message}")
+        return str(process_query_key)
+
+    def _send_robot_markdown_message(self, access_token: str, title: str, content: str) -> str:
+        response = _post(
+            self.http_client,
+            "send DingTalk run report card",
+            f"{self.settings.api_base_url}/v1.0/robot/groupMessages/send",
+            headers={"x-acs-dingtalk-access-token": access_token},
+            json={
+                "msgKey": "sampleMarkdown",
+                "msgParam": json.dumps(
+                    {
+                        "title": title,
+                        "text": content,
+                    },
+                    ensure_ascii=False,
+                ),
+                "openConversationId": self.settings.open_conversation_id,
+                "robotCode": self.settings.robot_code,
+            },
+        )
+        payload = _json_response(response, "send DingTalk run report card")
+        process_query_key = payload.get("processQueryKey")
+        if not process_query_key:
+            code = payload.get("code") or payload.get("errcode")
+            message = payload.get("message") or payload.get("errmsg") or payload
+            raise DingtalkDeliveryError(f"DingTalk markdown message failed: {code} {message}")
+        return str(process_query_key)
+
+    def _send_chat_text_message(self, access_token: str, content: str) -> str:
+        response = _post(
+            self.http_client,
+            "send DingTalk chat report",
+            f"{self.settings.oapi_base_url}/chat/send",
+            params={"access_token": access_token},
+            json={
+                "chatid": self.settings.chat_id,
+                "msg": {
+                    "msgtype": "text",
+                    "text": {"content": content},
+                },
+            },
+        )
+        payload = _json_response(response, "send DingTalk chat report")
+        if int(payload.get("errcode", 0)) != 0:
+            message = payload.get("errmsg") or payload
+            raise DingtalkDeliveryError(f"DingTalk chat text message failed: {message}")
+        message_id = payload.get("messageId")
+        if not message_id:
+            raise DingtalkDeliveryError("DingTalk chat text response missing messageId")
+        return str(message_id)
+
+
 class DingtalkRunDelivery:
     def __init__(self, file_delivery: DingtalkFileDelivery) -> None:
         self.file_delivery = file_delivery

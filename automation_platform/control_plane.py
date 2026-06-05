@@ -43,7 +43,7 @@ DIRECTORY_META = {
     },
     "t1": {
         "name": "T-1 数据",
-        "description": "按上一业务日沉淀的经营数据、报表和复盘任务。",
+        "description": "按上一业务日沉淀的经营数据、报表和异常处理任务。",
         "order": 30,
     },
 }
@@ -98,6 +98,11 @@ FOLDER_META = {
         "name": "T-1 复核",
         "description": "上一业务日数据复核、差异检查和补偿处理任务。",
         "order": 20,
+    },
+    ("t1", "profit-loss"): {
+        "name": "盈亏分析入库",
+        "description": "牵牛花盈亏分析分渠道、全渠道等 T-1 口径数据入库任务。",
+        "order": 30,
     },
     ("t1", "general"): {
         "name": "T-1 采集",
@@ -164,7 +169,7 @@ TASK_BLUEPRINTS = {
         "business_goal": "迁移淘宝饿了么财务开票流程，完成指定发票类型的申请、结果记录和后续交付准备。",
         "input_channels": ("饿了么商家后台登录态", "开票总账号权限", "发票抬头和费用类型"),
         "output_channels": ("开票申请结果", "运行结果记录", "后续可交付文件或记录"),
-        "risks": ("账号切换和风控弹窗需要严格复用影刀流程", "发票类型较多，必须保留清晰步骤证据", "发票只能按业务周期开具，生产执行必须人工盯跑"),
+        "risks": ("账号切换和风控弹窗需要严格按原流程执行", "发票类型较多，必须保留清晰步骤证据", "发票只能按业务周期开具，生产执行必须人工盯跑"),
         "steps": (
             "确认浏览器登录环境",
             "切换到开票总账号",
@@ -184,7 +189,7 @@ TASK_BLUEPRINTS = {
         "business_goal": "从数据库查询并生成美团配送费数据文件，按任务配置推送到目标群。",
         "input_channels": ("数据库只读连接", "业务日期参数", "任务级钉钉交付目标"),
         "output_channels": ("美团配送费 Excel", "钉钉群文件推送回执", "运行结果记录"),
-        "risks": ("生产配置切换后禁止手动误触发", "查询口径需要和影刀原脚本保持一致"),
+        "risks": ("生产配置切换后禁止手动误触发", "查询口径需要和原任务保持一致"),
         "steps": ("确认配送费数据范围", "查询美团配送费数据", "汇总门店配送费", "生成财务文件", "推送到目标群"),
     },
     "finance-cost-price-export": {
@@ -202,7 +207,7 @@ TASK_BLUEPRINTS = {
         "production_status": "paused",
         "default_worker": "服务器自动执行",
         "business_goal": "拉取牵牛花盈亏分析分渠道数据，并按日期和门店维度幂等入库。",
-        "input_channels": ("牵牛花 _et cookie", "门店列表", "目标 MySQL 测试或生产库"),
+        "input_channels": ("牵牛花访问凭证", "门店列表", "目标数据库"),
         "output_channels": ("分渠道盈亏分析入库结果", "入库行数摘要", "运行结果记录"),
         "risks": ("必须覆盖截止 T-2 的 33 天窗口，不能只跑单日", "每日入库要幂等，避免重复数据", "运行日志可观测性补齐前先不启用自动定时"),
         "steps": ("确认采集日期范围", "获取门店列表", "按天采集分渠道盈亏数据", "校验分渠道数据", "更新分渠道入库结果", "记录入库摘要"),
@@ -212,7 +217,7 @@ TASK_BLUEPRINTS = {
         "production_status": "paused",
         "default_worker": "服务器自动执行",
         "business_goal": "拉取牵牛花盈亏分析全渠道数据，并按日期和门店维度幂等入库。",
-        "input_channels": ("牵牛花 _et cookie", "门店列表", "目标 MySQL 测试或生产库"),
+        "input_channels": ("牵牛花访问凭证", "门店列表", "目标数据库"),
         "output_channels": ("全渠道盈亏分析入库结果", "入库行数摘要", "运行结果记录"),
         "risks": ("必须覆盖截止 T-2 的 33 天窗口，不能只跑单日", "每日入库要幂等，避免重复数据", "运行日志可观测性补齐前先不启用自动定时"),
         "steps": ("确认采集日期范围", "获取门店列表", "按天采集全渠道盈亏数据", "校验全渠道数据", "更新全渠道入库结果", "记录入库摘要"),
@@ -232,15 +237,15 @@ PLATFORM_MODULES = (
     {
         "key": "execution",
         "name": "执行记录",
-        "summary": "记录每次运行的排队、执行、完成、文件和异常，支持业务复盘。",
+        "summary": "记录每次运行的排队、执行、完成、文件和异常，支持业务追溯。",
         "owner": "任务维护人",
         "maturity": "已接入",
-        "capabilities": ("运行状态", "业务周期", "日志", "manifest", "异常原因"),
+        "capabilities": ("运行状态", "业务周期", "日志", "结果清单", "异常原因"),
     },
     {
         "key": "evidence",
         "name": "证据中心",
-        "summary": "集中保存输出文件、关键截图、日志和推送回执，补齐 Playwright 不像影刀可视化的问题。",
+        "summary": "集中保存输出文件、关键截图、日志和推送回执，方便还原任务执行过程。",
         "owner": "运维/排障人员",
         "maturity": "建设中",
         "capabilities": ("文件下载", "截图证据", "推送回执", "数据库写入摘要", "失败快照"),
@@ -248,7 +253,7 @@ PLATFORM_MODULES = (
     {
         "key": "worker",
         "name": "执行电脑中心",
-        "summary": "按电脑、账号、负责人和资源锁管理执行环境，复刻影刀账号/电脑归属清晰的优点。",
+        "summary": "按电脑、账号、负责人和资源锁管理执行环境，确保任务归属清晰。",
         "owner": "平台管理员",
         "maturity": "建设中",
         "capabilities": ("Worker 归属", "资源标签", "并行能力", "登录环境", "负责任务"),
@@ -256,10 +261,10 @@ PLATFORM_MODULES = (
     {
         "key": "schedule",
         "name": "调度中心",
-        "summary": "读取影刀 MySQL 定时表并与平台计划对照，后续逐步接管生产调度。",
+        "summary": "读取历史定时任务表并与平台计划对照，后续逐步接管生产调度。",
         "owner": "平台管理员",
         "maturity": "只读接入",
-        "capabilities": ("平台计划", "MySQL 原计划", "差异核对", "人工确认", "调度接管"),
+        "capabilities": ("平台计划", "历史原计划", "差异核对", "人工确认", "调度接管"),
     },
     {
         "key": "configuration",
@@ -466,7 +471,7 @@ def build_platform_overview(
             BusinessMetric("automations", "自动化任务", str(metrics["jobs"]), "已接入平台的业务任务"),
             BusinessMetric("enabled", "可运行任务", str(metrics["enabled_jobs"]), "当前允许业务触发"),
             BusinessMetric("running", "运行中", str(metrics["running_runs"]), "正在处理或等待处理"),
-            BusinessMetric("failed", "异常记录", str(metrics["failed_runs"]), "需要复盘或重跑"),
+            BusinessMetric("failed", "异常记录", str(metrics["failed_runs"]), "需要处理或重跑"),
             BusinessMetric("files", "文件结果", str(metrics["artifacts"]), "已生成的业务文件"),
             BusinessMetric("parallel", "并行能力", str(metrics["max_parallel_runs"]), "同一时间可处理的任务数"),
         ),
@@ -549,7 +554,84 @@ def job_process_flow(job: AutomationJob) -> dict[str, Any]:
         "lanes": [{"key": key, "label": _step_lane_label(key), "description": _lane_description(key)} for key in lane_keys],
         "nodes": steps,
         "edges": _step_edges(steps),
-        "reading_order": "按节点编号从左到右阅读；同一泳道代表同一类业务动作，便于维护时快速定位页面操作、数据处理、结果交付或入库节点。",
+        "reading_order": "按节点编号从左到右阅读；同一泳道代表同一类业务动作，便于维护时快速定位页面操作、结果整理、结果交付或入库节点。",
+    }
+
+
+def job_flow_maintenance(job: AutomationJob) -> dict[str, Any]:
+    steps = list(business_steps_for_job(job))
+    step_count = len(steps)
+    return {
+        "summary": {
+            "title": "任务流程维护",
+            "description": "集中查看任务流程、执行进度、结果证据和异常处理信息，确保任务接入后仍然可看、可懂、可排查。",
+            "step_count": step_count,
+            "evidence_contract_count": len(job_observability_contract(job)),
+        },
+        "layers": (
+            {
+                "key": "blueprint",
+                "name": "任务流程",
+                "status": "ready" if step_count else "pending",
+                "purpose": "运行前看清这个任务要做什么、按什么顺序做、由谁维护。",
+                "platform_view": "任务详情",
+                "maintenance_value": "任务多起来后，维护人不用先读代码，也能理解业务流程。",
+            },
+            {
+                "key": "runtime",
+                "name": "运行进度",
+                "status": "ready",
+                "purpose": "运行中看清当前走到哪一步、哪些步骤完成、哪里正在等待。",
+                "platform_view": "执行详情",
+                "maintenance_value": "定位卡点时先看业务节点，再看日志，减少无效排查。",
+            },
+            {
+                "key": "evidence",
+                "name": "结果证据",
+                "status": "ready",
+                "purpose": "把截图、日志、文件、入库行数、推送回执沉淀到运行记录里。",
+                "platform_view": "执行详情",
+                "maintenance_value": "即使看不到现场操作，也能通过证据还原关键结果。",
+            },
+            {
+                "key": "failure_replay",
+                "name": "异常处理",
+                "status": "ready",
+                "purpose": "失败时直接展示失败步骤、最后成功步骤、错误原因和安全处理建议。",
+                "platform_view": "执行详情",
+                "maintenance_value": "让新接手同事能按平台提示排查，不从整段日志里盲找。",
+            },
+        ),
+        "step_contracts": tuple(
+            {
+                "name": step["name"],
+                "lane": step["lane_label"],
+                "stage": step["stage"],
+                "expected_evidence": step["evidence_type"],
+                "guardrail": step["guardrail"],
+            }
+            for step in steps
+        ),
+    }
+
+
+def run_failure_diagnostic(run: RunRecord, job: AutomationJob, recorded_steps: list[RunStepRecord]) -> dict[str, Any]:
+    steps = list(run_business_steps(job, recorded_steps, run))
+    failed_step = next((step for step in steps if step.get("status") == "failed"), None)
+    last_success = next((step for step in reversed(steps) if step.get("status") == "success"), None)
+    has_failure = run.status == "failed" or failed_step is not None
+    retry_risk = _retry_risk_text(job, failed_step)
+    return {
+        "has_failure": has_failure,
+        "title": "异常处理",
+        "summary": _failure_summary(run, failed_step),
+        "failed_step": _diagnostic_step(failed_step),
+        "last_success_step": _diagnostic_step(last_success),
+        "error": failed_step.get("error") if failed_step else run.error,
+        "log_summary": _run_log_summary(run),
+        "safe_next_action": _safe_next_action(job, failed_step, run),
+        "retry_risk": retry_risk,
+        "needs_manual_check": task_type(job) == "playwright" or "开票" in job.name or bool(retry_risk),
     }
 
 
@@ -611,7 +693,7 @@ def job_execution_policy(job: AutomationJob) -> dict[str, Any]:
         "parallel_policy": "同资源锁任务串行，不冲突任务允许并行",
         "login_environment": "复用执行电脑本机已登录 Chrome Profile" if is_page_task else "不依赖浏览器登录态",
         "retry_policy": f"最多 {job.retry.max_attempts} 次，间隔 {job.retry.retry_interval_seconds} 秒",
-        "artifact_policy": "每次运行必须回传日志、manifest 和产出文件；页面自动化任务应逐步补关键截图。",
+        "artifact_policy": "每次运行必须回传日志、结果清单和产出文件；页面自动化任务应逐步补关键截图。",
     }
 
 
@@ -623,7 +705,7 @@ def job_production_checklist(job: AutomationJob, delivery_configured: bool) -> t
         ("worker", "默认执行电脑已明确", default_worker(job) != "待分配", default_worker(job)),
         ("schedule", "运行计划已声明", job.schedule.type != "manual", schedule_label(job)),
         ("delivery", "交付目标已配置", delivery_configured or is_ingest, "文件推送任务必须绑定钉钉或其他交付目标。"),
-        ("manifest", "运行 manifest 已纳入验收", True, "用于复盘业务周期、文件和结果。"),
+        ("manifest", "运行结果清单已纳入验收", True, "用于追溯业务周期、文件和结果。"),
     ]
     if is_page_task:
         items.extend(
@@ -645,7 +727,7 @@ def job_production_checklist(job: AutomationJob, delivery_configured: bool) -> t
 def job_observability_contract(job: AutomationJob) -> tuple[dict[str, Any], ...]:
     base = [
         ("run_log", "执行日志", "必须保存完整任务日志，失败时用于定位异常。"),
-        ("manifest", "运行 manifest", "记录业务周期、输出文件、推送结果和关键统计。"),
+        ("manifest", "运行结果清单", "记录业务周期、输出文件、推送结果和关键统计。"),
         ("artifact", "结果文件", "文件导出任务必须上传最终业务文件。"),
     ]
     if task_type(job) == "playwright":
@@ -696,7 +778,7 @@ def job_documentation_links(job: AutomationJob) -> tuple[dict[str, Any], ...]:
 def job_acceptance_criteria(job: AutomationJob) -> tuple[str, ...]:
     criteria = [
         "能从平台任务详情页触发或派发任务。",
-        "运行完成后能在执行记录中看到状态、业务周期、日志和 manifest。",
+        "运行完成后能在执行记录中看到状态、业务周期、日志和结果清单。",
         "失败时能定位到业务步骤、错误原因和必要证据。",
     ]
     if task_type(job) in {"playwright", "pure_script", "file_export"}:
@@ -750,10 +832,10 @@ def _default_inputs(job: AutomationJob) -> tuple[str, ...]:
 
 def _default_outputs(job: AutomationJob) -> tuple[str, ...]:
     if task_type(job) == "api_ingest":
-        return ("数据库写入结果", "运行 manifest", "任务日志")
+        return ("数据库写入结果", "运行结果清单", "任务日志")
     if task_type(job) in {"pure_script", "file_export", "playwright"}:
-        return ("业务文件", "运行 manifest", "任务日志")
-    return ("运行结果", "运行 manifest", "任务日志")
+        return ("业务文件", "运行结果清单", "任务日志")
+    return ("运行结果", "运行结果清单", "任务日志")
 
 
 def _checklist_item(key: str, label: str, passed: bool, detail: str) -> dict[str, Any]:
@@ -770,12 +852,12 @@ def _risk_control_text(job: AutomationJob, risk: str) -> str:
     if "重复" in risk or "幂等" in risk:
         return "通过任务锁、导出任务接管、唯一键或日期维度替换避免重复执行造成重复数据。"
     if "登录" in risk or "弹窗" in risk or "风控" in risk:
-        return "严格参考影刀金标准流程，失败时保留截图和页面状态，再进入人工处理。"
+        return "严格参考原任务标准流程，失败时保留截图和页面状态，再进入人工处理。"
     if "数据库" in risk or "生产库" in risk:
         return "开发和测试使用独立配置，上线前只切换配置文件并做最小权限校验。"
     if task_type(job) == "playwright":
-        return "通过业务步骤事件、截图和 manifest 把页面操作变成可复盘证据。"
-    return "通过配置清单、运行日志和 manifest 在上线前完成复核。"
+        return "通过业务步骤、截图和结果清单把页面操作变成可追溯证据。"
+    return "通过配置清单、运行日志和结果清单在上线前完成复核。"
 
 
 def _resource_description(resource: str) -> str:
@@ -1173,9 +1255,9 @@ def _step_lane_label(lane: str) -> str:
         "page_action": "页面操作",
         "wait_download": "等待与下载",
         "script_action": "业务处理",
-        "data_fetch": "数据读取",
-        "data_processing": "数据处理",
-        "database_write": "数据库写入",
+        "data_fetch": "获取数据",
+        "data_processing": "整理数据",
+        "database_write": "写入结果",
         "delivery": "结果交付",
     }
     return labels.get(lane, lane)
@@ -1183,13 +1265,13 @@ def _step_lane_label(lane: str) -> str:
 
 def _lane_description(lane: str) -> str:
     descriptions = {
-        "page_action": "需要复用本机登录态并严格按影刀金标准操作的页面节点。",
-        "wait_download": "异步等待、轮询、下载接管和防重复提交相关节点。",
-        "script_action": "由系统直接完成的业务处理动作。",
-        "data_fetch": "读取任务所需的业务数据。",
-        "data_processing": "对读取结果进行汇总、过滤、校验或生成文件。",
-        "database_write": "写入测试或生产数据库，必须具备幂等策略和行数摘要。",
-        "delivery": "把结果文件、入库摘要或回执交付到目标群或目标系统。",
+        "page_action": "按业务流程完成页面操作。",
+        "wait_download": "等待导出完成并取得结果。",
+        "script_action": "执行任务中的业务处理。",
+        "data_fetch": "从业务系统取得本次数据。",
+        "data_processing": "按业务规则整理结果。",
+        "database_write": "把结果写入目标数据表。",
+        "delivery": "把结果交付到目标位置。",
     }
     return descriptions.get(lane, "任务流程中的业务动作。")
 
@@ -1231,14 +1313,14 @@ def _step_expected_result(job: AutomationJob, name: str) -> str:
 def _step_operator_hint(job: AutomationJob, name: str) -> str:
     if task_type(job) == "playwright":
         if any(keyword in name for keyword in ("选择", "提交", "导出", "搜索")):
-            return "按影刀 flow 的按钮顺序执行；页面未出现目标控件时先截图定位，不做无意义刷新。"
+            return "按原任务的按钮顺序执行；页面未出现目标控件时先截图定位，不做无意义刷新。"
         if any(keyword in name for keyword in ("轮询", "等待", "下载")):
             return "导出已触发后只接管等待和定时查询，禁止重复提交同一导出任务。"
-        return "复用执行电脑已登录 Chrome 环境，优先参考影刀金标准步骤。"
+        return "复用执行电脑已登录环境，优先参考原任务标准步骤。"
     if task_type(job) == "api_ingest":
         return "先确认日期窗口、唯一键和测试库配置，成功后再切换生产库。"
     if task_type(job) in {"pure_script", "file_export"}:
-        return "确认数据范围和交付目标后执行，结果应能在平台中复盘。"
+        return "确认数据范围和交付目标后执行，结果应能在平台中追溯。"
     return "执行前确认业务范围和交付目标。"
 
 
@@ -1266,8 +1348,8 @@ def _step_guardrail(job: AutomationJob, name: str) -> str:
     if any(keyword in name for keyword in ("入库", "写入", "替换")):
         return "必须记录日期范围、唯一键和影响行数，避免重复入库。"
     if task_type(job) == "playwright":
-        return "严格按影刀金标准动作执行，失败优先截图和诊断，不盲目重试。"
-    return "必须保留可复盘的运行记录，生产切换只调整任务配置。"
+        return "严格按原任务标准动作执行，失败优先截图和诊断，不盲目重试。"
+    return "必须保留可追溯的运行记录，生产切换只调整任务配置。"
 
 
 def _ordered_lanes(steps: list[dict[str, Any]]) -> tuple[str, ...]:
@@ -1318,12 +1400,86 @@ def _current_step(steps: list[dict[str, Any]], run_status: str) -> dict[str, Any
 
 def _run_operator_message(run: RunRecord, current_step: dict[str, Any] | None) -> str:
     if run.status == "success":
-        return "本次运行已完成，可查看文件、manifest、日志和交付结果。"
+        return "本次运行已完成，可查看文件、结果清单、日志和交付结果。"
     if run.status == "failed":
         return "本次运行异常，请优先查看失败节点、错误原因和证据。"
     if current_step:
         return f"当前关注节点：{current_step.get('name')}。"
     return "等待执行电脑接收任务并上报步骤。"
+
+
+def _diagnostic_step(step: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not step:
+        return None
+    return {
+        "name": step.get("name"),
+        "status": step.get("status"),
+        "status_label": step.get("status_label"),
+        "summary": step.get("business_summary") or step.get("description") or "",
+        "evidence_summary": step.get("evidence_summary") or "",
+        "error": step.get("error"),
+    }
+
+
+def _failure_summary(run: RunRecord, failed_step: dict[str, Any] | None) -> str:
+    if failed_step:
+        return f"本次运行在“{failed_step.get('name')}”步骤异常，优先查看该节点证据和运行日志。"
+    if run.status == "failed":
+        return "本次运行异常，但未定位到具体业务节点，请优先查看运行日志和结果清单。"
+    return "本次运行未发现失败节点。"
+
+
+def _run_log_summary(run: RunRecord) -> dict[str, Any]:
+    if run.status != "failed":
+        return {"available": False, "summary": "", "lines": []}
+    if not run.log_file:
+        return {"available": False, "summary": "暂无运行日志。", "lines": []}
+    path = Path(run.log_file)
+    if not path.exists() or not path.is_file():
+        return {"available": False, "summary": "日志文件未回传。", "lines": []}
+    try:
+        lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+    except OSError:
+        return {"available": False, "summary": "日志读取失败。", "lines": []}
+    tail = [line.strip() for line in lines[-120:] if line.strip()]
+    keywords = ("error", "exception", "traceback", "failed", "timeout", "异常", "失败", "错误", "超时")
+    matches = [line for line in tail if any(keyword in line.lower() for keyword in keywords)]
+    excerpt = tuple(_compact_log_line(line) for line in (matches[-6:] or tail[-6:]))
+    summary = run.error or (excerpt[-1] if excerpt else "任务异常，暂无可提取日志。")
+    return {"available": bool(excerpt), "summary": _compact_log_line(summary), "lines": list(excerpt)}
+
+
+def _compact_log_line(value: str, limit: int = 180) -> str:
+    text = " ".join(str(value).split())
+    return text if len(text) <= limit else f"{text[: limit - 1]}..."
+
+
+def _safe_next_action(job: AutomationJob, failed_step: dict[str, Any] | None, run: RunRecord) -> str:
+    name = str((failed_step or {}).get("name") or "")
+    if task_type(job) == "playwright":
+        if any(keyword in name for keyword in ("登录", "打开", "进入", "切换")):
+            return "先在执行电脑确认浏览器登录态和页面状态，再从平台重新派发。"
+        if any(keyword in name for keyword in ("导出", "提交", "下载", "等待", "轮询")):
+            return "先确认平台是否已提交远端任务；如已提交，只接管等待和下载，不重复触发导出。"
+        return "先查看失败节点截图、页面状态和日志，再按任务标准步骤复核。"
+    if task_type(job) == "api_ingest":
+        return "先确认日期窗口、目标库表、访问凭证状态和入库行数，再决定是否按同一日期窗口重跑。"
+    if task_type(job) in {"pure_script", "file_export"}:
+        return "先确认数据源、输出文件和交付目标；文件未生成时可重跑，已推送时需避免重复发送。"
+    if run.error:
+        return "先处理异常原因，再重新运行。"
+    return "查看运行日志后再决定是否重跑。"
+
+
+def _retry_risk_text(job: AutomationJob, failed_step: dict[str, Any] | None) -> str:
+    name = str((failed_step or {}).get("name") or "")
+    if "开票" in job.name:
+        return "发票任务可能不可重复执行，必须人工确认后再重跑。"
+    if any(keyword in name for keyword in ("导出", "提交", "推送", "交付")):
+        return "该步骤可能已经触发外部动作，重跑前需确认是否会重复导出或重复推送。"
+    if task_type(job) == "api_ingest":
+        return "入库任务按日期和业务维度覆盖写入，重跑前需确认目标日期窗口正确。"
+    return ""
 
 
 def _recorded_by_name(steps: list[RunStepRecord], name: str) -> RunStepRecord | None:
@@ -1359,14 +1515,52 @@ def _business_step_state(
             "evidence": {},
             "error": None,
         }
+    display_status = recorded.status
+    display_label = status_label(recorded.status)
+    business_summary = recorded.business_summary or ""
+    if run and run.status == "success" and recorded.status in {"running", "queued"}:
+        display_status = "success"
+        display_label = "成功"
+        business_summary = business_summary or "该业务节点已随本次运行完成。"
+    evidence = recorded.evidence_json or {}
     return {
         **step,
-        "status": recorded.status,
-        "status_label": status_label(recorded.status),
+        "status": display_status,
+        "status_label": display_label,
         "started_at": recorded.started_at,
         "ended_at": recorded.ended_at,
         "duration_ms": recorded.duration_ms,
-        "business_summary": recorded.business_summary or "",
-        "evidence": recorded.evidence_json or {},
+        "business_summary": business_summary,
+        "evidence": evidence,
+        "evidence_summary": _step_evidence_summary(evidence),
         "error": recorded.error,
     }
+
+
+def _step_evidence_summary(evidence: dict | None) -> str:
+    if not evidence:
+        return ""
+    rows: list[str] = []
+    date_start = evidence.get("date_start")
+    date_end = evidence.get("date_end")
+    if date_start and date_end:
+        rows.append(f"周期：{date_start} 至 {date_end}")
+    elif evidence.get("date"):
+        rows.append(f"日期：{evidence['date']}")
+    if "days" in evidence:
+        rows.append(f"天数：{evidence['days']}")
+    total_inserted = evidence.get("total_inserted_rows")
+    if total_inserted is not None:
+        rows.append(f"写入：{total_inserted} 行")
+    elif evidence.get("inserted_rows") is not None:
+        rows.append(f"写入：{evidence['inserted_rows']} 行")
+    if evidence.get("fetched_rows") is not None:
+        rows.append(f"读取：{evidence['fetched_rows']} 行")
+    if evidence.get("deleted_rows") is not None:
+        rows.append(f"覆盖：{evidence['deleted_rows']} 行")
+    artifact = evidence.get("artifact") or evidence.get("file") or evidence.get("filename")
+    if artifact:
+        rows.append(f"文件：{Path(str(artifact)).name}")
+    if evidence.get("screenshot"):
+        rows.append("截图已回传")
+    return "；".join(rows)

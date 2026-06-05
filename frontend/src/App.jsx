@@ -243,10 +243,10 @@ function Dashboard() {
 
         <section className="dashboard-grid">
           <div className="card">
-            <SectionTitle icon={<TimerReset size={20} />} title="MySQL 定时来源" />
+            <SectionTitle icon={<TimerReset size={20} />} title="历史定时来源" />
             <div className="schedule-source-card">
               <StatusBadge status={scheduleStatus?.status} label={scheduleStatus?.status_label || '待配置'} />
-              <strong>{scheduleStatus?.message || '等待接入影刀/历史系统的 MySQL 定时任务表'}</strong>
+              <strong>{scheduleStatus?.message || '等待接入历史定时任务表'}</strong>
               <span>{(scheduleData?.matches || []).filter((item) => item.status === 'matched').length} 个任务已匹配原定时</span>
             </div>
           </div>
@@ -413,6 +413,7 @@ function AppDetail() {
   const acceptanceCriteria = data?.acceptance_criteria || []
   const resourceLocks = data?.resource_locks || []
   const processFlow = data?.process_flow
+  const flowMaintenance = data?.flow_maintenance
 
   const runJob = async () => {
     if (!job?.runnable) {
@@ -443,7 +444,7 @@ function AppDetail() {
           <>
             <section className="detail-grid">
               <InfoCard icon={<FolderTree size={18} />} label="业务目录" value={job.domain} helper={job.folder_label} />
-              <InfoCard icon={<Users size={18} />} label="负责人" value={job.owner} helper="业务侧确认与复盘" />
+              <InfoCard icon={<Users size={18} />} label="负责人" value={job.owner} helper="业务侧确认与追溯" />
               <InfoCard icon={<Activity size={18} />} label="任务类型" value={job.task_type_label} helper={job.default_worker} />
               <InfoCard icon={<ShieldAlert size={18} />} label="生产状态" value={job.production_status_label} helper="上线状态与阻塞信息" status={job.production_status} />
               <InfoCard icon={<CalendarDays size={18} />} label="运行安排" value={job.schedule_label} helper="按业务规则自动执行" />
@@ -492,17 +493,22 @@ function AppDetail() {
                   <strong>{job.schedule_label}</strong>
                 </div>
                 <div>
-                  <span>MySQL 原计划</span>
-                  <strong>{job.external_schedule?.external_label || '待接入 MySQL 定时表'}</strong>
+                  <span>历史原计划</span>
+                  <strong>{job.external_schedule?.external_label || '待接入历史定时表'}</strong>
                 </div>
                 <StatusBadge status={job.external_schedule?.status} label={job.external_schedule?.status_label || '待配置'} />
               </div>
-              <p className="body-copy">{job.external_schedule?.message || '后续会从影刀/历史系统的 MySQL 定时任务表读取原定时，用于迁移核对和平台接管。'}</p>
+              <p className="body-copy">{job.external_schedule?.message || '后续会从历史定时任务表读取原计划，用于迁移核对和平台接管。'}</p>
             </section>
 
             <section className="card">
-              <SectionTitle icon={<RouteIcon size={20} />} title="任务流程蓝图" action={<span className="section-note">{processFlow?.reading_order}</span>} />
+              <SectionTitle icon={<RouteIcon size={20} />} title="任务流程" action={<span className="section-note">{processFlow?.reading_order}</span>} />
               <ProcessFlowBoard flow={processFlow} fallbackSteps={businessSteps} />
+            </section>
+
+            <section className="card">
+              <SectionTitle icon={<MonitorCheck size={20} />} title="流程维护" action={<span className="section-note">流程、进度、结果、异常集中查看</span>} />
+              <FlowMaintainabilityPanel model={flowMaintenance} />
             </section>
 
             <section className="split-grid">
@@ -576,6 +582,9 @@ function RunDetail() {
   const businessSteps = data?.business_steps || []
   const artifacts = data?.artifacts || []
   const executionVisual = data?.execution_visual
+  const logPreview = data?.log_preview || ''
+  const flowMaintenance = data?.flow_maintenance
+  const failureDiagnostic = data?.failure_diagnostic
 
   return (
     <>
@@ -600,8 +609,35 @@ function RunDetail() {
             </section>
 
             <section className="card">
-              <SectionTitle icon={<RouteIcon size={20} />} title="执行过程可视化" action={<span className="section-note">按任务蓝图展示当前运行节点、证据和异常位置</span>} />
+              <SectionTitle icon={<RouteIcon size={20} />} title="执行过程可视化" action={<span className="section-note">展示当前运行节点、结果证据和异常位置</span>} />
               <ExecutionFlowBoard visual={executionVisual} fallbackSteps={businessSteps} />
+            </section>
+
+            <section className="card">
+              <SectionTitle icon={<MonitorCheck size={20} />} title="流程维护" action={<span className="section-note">流程、进度、结果、异常统一查看</span>} />
+              <FlowMaintainabilityPanel model={flowMaintenance} compact />
+            </section>
+
+            {failureDiagnostic?.has_failure ? (
+              <section className="card warning-card">
+                <SectionTitle icon={<ShieldAlert size={20} />} title="异常处理" />
+                <FailureDiagnosticPanel diagnostic={failureDiagnostic} />
+              </section>
+            ) : null}
+
+            <section className="card run-log-card">
+              <SectionTitle
+                icon={<ListTree size={20} />}
+                title="运行日志"
+                action={data?.log_download_url ? (
+                  <a className="btn btn-outline" href={data.log_download_url}>
+                    <Download size={14} /> 下载完整日志
+                  </a>
+                ) : (
+                  <span className="section-note">暂无日志文件</span>
+                )}
+              />
+              <RunLogPanel log={logPreview} />
             </section>
 
             <section className="split-grid">
@@ -645,6 +681,105 @@ function RunDetail() {
   )
 }
 
+function RunLogPanel({ log }) {
+  if (!log) {
+    return <EmptyState title="暂无运行日志" text="任务开始执行后，平台会在这里显示最近日志。" />
+  }
+  return (
+    <div className="run-log-panel">
+      <pre>{log}</pre>
+    </div>
+  )
+}
+
+function FlowMaintainabilityPanel({ model, compact = false }) {
+  const layers = model?.layers || []
+  if (!layers.length) {
+    return <EmptyState title="暂无维护信息" text="任务维护信息生成后，会在这里展示流程、进度、结果和异常处理。" />
+  }
+  return (
+    <div className={compact ? 'flow-maintenance compact' : 'flow-maintenance'}>
+      <div className="flow-maintenance-head">
+        <div>
+          <span>{model?.summary?.title || '任务流程维护'}</span>
+          <strong>{model?.summary?.description || '用于提升任务长期维护和问题排查效率。'}</strong>
+        </div>
+        <div className="flow-maintenance-stats">
+          <FlowSummaryItem label="流程节点" value={String(model?.summary?.step_count ?? 0)} />
+          <FlowSummaryItem label="证据要求" value={String(model?.summary?.evidence_contract_count ?? 0)} />
+        </div>
+      </div>
+      <div className="flow-layer-grid">
+        {layers.map((layer) => (
+          <article className="flow-layer-card" key={layer.key}>
+            <div className="flow-layer-top">
+              <StatusBadge status={layer.status} label={layer.status === 'ready' ? '已接入' : '待补齐'} />
+              <strong>{layer.name}</strong>
+            </div>
+            <p>{layer.purpose}</p>
+            <dl>
+              <div>
+                <dt>平台位置</dt>
+                <dd>{layer.platform_view}</dd>
+              </div>
+              <div>
+                <dt>维护价值</dt>
+                <dd>{layer.maintenance_value}</dd>
+              </div>
+            </dl>
+          </article>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function FailureDiagnosticPanel({ diagnostic }) {
+  return (
+    <div className="failure-diagnostic">
+      <p className="body-copy">{diagnostic?.summary || '本次运行异常，请查看失败步骤和运行日志。'}</p>
+      <div className="failure-grid">
+        <DiagnosticStep label="失败步骤" step={diagnostic?.failed_step} fallback="未定位到具体步骤" />
+        <DiagnosticStep label="最后成功步骤" step={diagnostic?.last_success_step} fallback="暂无成功步骤" />
+      </div>
+      <div className="failure-actions">
+        <div>
+          <span>建议处理</span>
+          <strong>{diagnostic?.safe_next_action || '先查看运行日志，再决定是否重跑。'}</strong>
+        </div>
+        {diagnostic?.retry_risk ? (
+          <div>
+            <span>重跑风险</span>
+            <strong>{diagnostic.retry_risk}</strong>
+          </div>
+        ) : null}
+      </div>
+      {diagnostic?.log_summary?.available ? (
+        <div className="failure-log-summary">
+          <span>日志摘要</span>
+          <strong>{diagnostic.log_summary.summary}</strong>
+          <ul>
+            {(diagnostic.log_summary.lines || []).slice(0, 6).map((line, index) => (
+              <li key={`${line}-${index}`}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {diagnostic?.error ? <small className="step-error">{diagnostic.error}</small> : null}
+    </div>
+  )
+}
+
+function DiagnosticStep({ label, step, fallback }) {
+  return (
+    <div className="diagnostic-step">
+      <span>{label}</span>
+      <strong>{step?.name || fallback}</strong>
+      <small>{step?.summary || step?.evidence_summary || step?.status_label || ''}</small>
+    </div>
+  )
+}
+
 function EvidenceCenter() {
   const { data, loading, reload } = useApi('/api/evidence', { summary: {}, requirements: [], artifacts: [] })
   const artifacts = data?.artifacts || []
@@ -653,15 +788,15 @@ function EvidenceCenter() {
 
   return (
     <>
-      <PageHeader title="证据中心" subtitle="集中查看运行文件、manifest、日志、推送结果和后续截图证据">
+      <PageHeader title="证据中心" subtitle="集中查看运行文件、结果清单、日志、推送结果和后续截图证据">
         <button className="btn btn-outline" onClick={reload}><RefreshCw size={14} /> 刷新</button>
       </PageHeader>
       <div className="page-content">
         <section className="detail-grid">
           <InfoCard icon={<FileCheck2 size={18} />} label="业务文件" value={String(summary.artifact_count ?? 0)} helper="已归档输出文件" />
-          <InfoCard icon={<ClipboardCheck size={18} />} label="Manifest" value={String(summary.manifest_count ?? 0)} helper="运行结果清单" />
+          <InfoCard icon={<ClipboardCheck size={18} />} label="结果清单" value={String(summary.manifest_count ?? 0)} helper="运行结果清单" />
           <InfoCard icon={<ListTree size={18} />} label="日志记录" value={String(summary.log_count ?? 0)} helper="可下载执行日志" />
-          <InfoCard icon={<ShieldAlert size={18} />} label="异常运行" value={String(summary.failed_runs ?? 0)} helper="需要复盘的记录" status={summary.failed_runs ? 'failed' : 'success'} />
+          <InfoCard icon={<ShieldAlert size={18} />} label="异常运行" value={String(summary.failed_runs ?? 0)} helper="需要处理的记录" status={summary.failed_runs ? 'failed' : 'success'} />
         </section>
 
         <section className="card">
@@ -785,12 +920,12 @@ function Schedules() {
 
   return (
     <>
-      <PageHeader title="调度中心" subtitle="对照平台计划和影刀 MySQL 原定时，后续逐步接管生产调度">
+      <PageHeader title="调度中心" subtitle="对照平台计划和历史原定时，后续逐步接管生产调度">
         <button className="btn btn-outline" onClick={reload}><RefreshCw size={14} /> 刷新</button>
       </PageHeader>
       <div className="page-content">
         <section className="detail-grid">
-          <InfoCard icon={<TimerReset size={18} />} label="调度来源" value={status.status_label || '待配置'} helper={status.message || 'MySQL 定时表只读接入'} status={status.status} />
+          <InfoCard icon={<TimerReset size={18} />} label="调度来源" value={status.status_label || '待配置'} helper={status.message || '历史定时表只读接入'} status={status.status} />
           <InfoCard icon={<FolderTree size={18} />} label="平台任务" value={String(summary.total ?? 0)} helper="参与对照的任务" />
           <InfoCard icon={<CheckCircle2 size={18} />} label="一致" value={String(summary.matched ?? 0)} helper="平台计划与原计划一致" />
           <InfoCard icon={<ShieldAlert size={18} />} label="需确认" value={String((summary.different ?? 0) + (summary.unmatched ?? 0))} helper="未匹配或存在差异" status={(summary.different || summary.unmatched) ? 'pending' : 'success'} />
@@ -804,7 +939,7 @@ function Schedules() {
                 <tr>
                   <th>状态</th>
                   <th>平台计划</th>
-                  <th>MySQL 原计划</th>
+                  <th>历史原计划</th>
                   <th>原任务</th>
                   <th>负责人</th>
                   <th>执行电脑</th>
@@ -1026,13 +1161,13 @@ function Settings() {
 
             <div className="settings-card">
               <div className="settings-header">
-                <SectionTitle icon={<TimerReset size={20} />} title="MySQL 定时任务表" />
+                <SectionTitle icon={<TimerReset size={20} />} title="历史定时任务表" />
               </div>
               <div className="settings-body">
                 <div className="channel-row">
                   <div>
                     <strong>{scheduleData?.status?.status_label || '待配置'}</strong>
-                    <span>{scheduleData?.status?.message || '用于读取影刀/历史系统中的任务定时。真实连接信息只放本地或服务器私有配置。'}</span>
+                    <span>{scheduleData?.status?.message || '用于读取历史系统中的任务定时。真实连接信息只放本地或服务器私有配置。'}</span>
                   </div>
                   <StatusBadge status={scheduleData?.status?.status} label={scheduleData?.status?.status_label || '待配置'} />
                 </div>
@@ -1138,7 +1273,7 @@ function ProcessFlowBoard({ flow, fallbackSteps = [] }) {
   const nodes = flow?.nodes?.length ? flow.nodes : fallbackSteps
   const lanes = flow?.lanes?.length ? flow.lanes : lanesFromSteps(nodes)
   if (!nodes.length) {
-    return <EmptyState title="暂无流程蓝图" text="任务维护业务步骤后，会在这里形成可视化流程。" />
+    return <EmptyState title="暂无任务流程" text="任务维护业务步骤后，会在这里形成可视化流程。" />
   }
   return (
     <div className="process-flow-shell">
@@ -1237,6 +1372,8 @@ function ExecutionFlowBoard({ visual, fallbackSteps = [] }) {
 function FlowNode({ node, mode }) {
   const status = node.status || 'pending'
   const statusLabel = node.status_label || (mode === 'runtime' ? '未开始' : node.stage || '流程节点')
+  const summary = node.business_summary || node.description || node.expected_result || '等待执行。'
+  const result = node.evidence_summary || runtimeResultLabel(node)
   return (
     <article className={`flow-node ${mode} ${status}`}>
       <div className="flow-node-top">
@@ -1244,30 +1381,29 @@ function FlowNode({ node, mode }) {
         <StatusBadge status={status} label={statusLabel} />
       </div>
       <strong>{node.name}</strong>
-      <p>{node.business_summary || node.description || node.expected_result}</p>
-      <dl className="flow-node-meta">
-        <div>
-          <dt>预期结果</dt>
-          <dd>{node.expected_result || '完成当前业务动作'}</dd>
+      <p>{summary}</p>
+      {result ? (
+        <div className="flow-node-result">
+          <span>结果</span>
+          <strong>{result}</strong>
         </div>
-        <div>
-          <dt>证据</dt>
-          <dd>{node.evidence_type || evidenceKeys(node.evidence) || '任务日志'}</dd>
-        </div>
-        <div>
-          <dt>防踩坑</dt>
-          <dd>{node.guardrail || node.operator_hint || '按任务文档执行'}</dd>
-        </div>
-      </dl>
+      ) : null}
       {mode === 'runtime' ? (
         <div className="runtime-node-footer">
-          <span>{node.started_at ? formatDate(node.started_at) : '未开始'}</span>
-          <small>{node.duration_ms ? `${Math.round(node.duration_ms / 1000)} 秒` : evidenceKeys(node.evidence)}</small>
+          <span>{node.started_at ? formatDate(node.started_at) : statusLabel}</span>
+          <small>{node.duration_ms ? `${Math.round(node.duration_ms / 1000)} 秒` : node.stage || ''}</small>
         </div>
       ) : null}
       {node.error ? <small className="step-error">{node.error}</small> : null}
     </article>
   )
+}
+
+function runtimeResultLabel(node) {
+  if (node.status === 'success') return '已完成'
+  if (node.status === 'running' || node.status === 'queued') return '处理中'
+  if (node.status === 'failed') return '失败，查看异常'
+  return ''
 }
 
 function SystemTimeline({ timeline }) {
@@ -1289,7 +1425,7 @@ function EvidenceReturnPanel({ visual, run, artifacts }) {
   const rows = [
     { label: '步骤证据', value: `${summary.evidence_count ?? 0} 个节点`, ok: (summary.evidence_count ?? 0) > 0 },
     { label: '结果文件', value: `${artifacts.length} 个`, ok: artifacts.length > 0 },
-    { label: 'Manifest', value: summary.has_manifest || run?.manifest_path ? '已回传' : '未回传', ok: summary.has_manifest || run?.manifest_path },
+    { label: '结果清单', value: summary.has_manifest || run?.manifest_path ? '已回传' : '未回传', ok: summary.has_manifest || run?.manifest_path },
     { label: '运行日志', value: summary.has_log || run?.log_file ? '已回传' : '未回传', ok: summary.has_log || run?.log_file },
   ]
   return (
@@ -1589,9 +1725,9 @@ function laneLabel(key) {
     page_action: '页面操作',
     wait_download: '等待与下载',
     script_action: '脚本动作',
-    data_fetch: '数据读取',
-    data_processing: '数据处理',
-    database_write: '数据库写入',
+    data_fetch: '获取数据',
+    data_processing: '整理数据',
+    database_write: '写入结果',
     delivery: '结果交付',
   }[key] || key
 }

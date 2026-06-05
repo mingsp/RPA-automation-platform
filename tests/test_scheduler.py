@@ -8,6 +8,7 @@ from automation_platform.registry import (
     ScheduleConfig,
 )
 from automation_platform.scheduler import configure_scheduler
+from automation_platform.settings import Settings
 
 
 class FakeDispatcher:
@@ -33,7 +34,7 @@ def make_job(job_id: str, schedule: ScheduleConfig, *, enabled: bool = True) -> 
     )
 
 
-def test_scheduler_registers_weekly_daily_monthly_and_cron_jobs():
+def test_scheduler_registers_weekly_monthly_and_cron_jobs_with_daily_paused_by_default():
     scheduler = configure_scheduler(
         [
             make_job("weekly-job", ScheduleConfig(type="weekly", day_of_week="monday", time="09:10")),
@@ -44,9 +45,19 @@ def test_scheduler_registers_weekly_daily_monthly_and_cron_jobs():
             make_job("disabled-job", ScheduleConfig(type="daily", time="08:00"), enabled=False),
         ],
         FakeDispatcher(),
-        "Asia/Shanghai",
+        Settings(timezone="Asia/Shanghai"),
     )
 
     job_ids = {job.id for job in scheduler.get_jobs()}
 
-    assert job_ids == {"weekly-job", "daily-job", "monthly-job", "cron-job"}
+    assert job_ids == {"weekly-job", "monthly-job", "cron-job"}
+
+
+def test_scheduler_registers_daily_jobs_when_enabled():
+    scheduler = configure_scheduler(
+        [make_job("daily-job", ScheduleConfig(type="daily", time="08:30"))],
+        FakeDispatcher(),
+        Settings(timezone="Asia/Shanghai", daily_schedules_enabled=True),
+    )
+
+    assert {job.id for job in scheduler.get_jobs()} == {"daily-job"}

@@ -153,6 +153,9 @@ class PlatformConfigStore:
                 "control_only": settings.control_only,
                 "max_parallel_runs": settings.max_parallel_runs,
                 "start_scheduler": settings.start_scheduler,
+                "daily_schedules_enabled": settings.daily_schedules_enabled,
+                "hourly_report_enabled": settings.hourly_report_enabled,
+                "hourly_report_minute": settings.hourly_report_minute,
                 "timezone": settings.timezone,
             },
             "jobs": [
