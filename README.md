@@ -93,7 +93,7 @@ The worker claims one queued task, runs it with the local registry and local Chr
 ## Platform Surfaces
 
 - `/`: React operations overview for automation count, running jobs, business directories, recent runs, and files.
-- `/apps`: business automation catalog grouped as business directory, task group, and task. New finance, realtime, T-1, or non-Playwright automations appear here after adding a registry YAML file.
+- `/apps`: business automation catalog grouped as business directory, task group, and task. New finance, realtime, T-1, or non-Playwright automations appear here after adding a registry YAML file under `registry/**/*.yaml` in the script repository.
 - `/runs`: execution history with status, timestamps, business period, logs, manifest, and artifacts.
 - `/artifacts`: artifact center for generated files and DingTalk delivery outputs.
 - `/settings`: delivery channels, browser login environment, and platform operating status.
@@ -187,6 +187,12 @@ Real connection details belong in `.env.local.ps1`, server environment variables
 
 ```text
 ..\playwright-automations\registry\finance\weekly-billing\finance-weekly-export.yaml
+```
+
+Nested business registries are also supported. For example, the QNH absence range export task lives under:
+
+```text
+..\playwright-automations\registry\t1\attendance\t1-qnh-absence-history-export.yaml
 ```
 
 It runs:

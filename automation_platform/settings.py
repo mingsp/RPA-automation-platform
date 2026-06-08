@@ -127,6 +127,7 @@ class Settings:
     script_repo: Path = field(default_factory=default_script_repo)
     data_dir: Path = field(default_factory=default_data_dir)
     cdp_endpoint: str = "http://127.0.0.1:9224"
+    python_executable: str = "python"
     conda_executable: str = "conda"
     control_only: bool = False
     worker_token: str | None = None
@@ -154,6 +155,7 @@ class Settings:
             script_repo=Path(os.environ.get("SPANAI_SCRIPT_REPO", str(default_script_repo()))),
             data_dir=Path(os.environ.get("SPANAI_PLATFORM_DATA_DIR", str(default_data_dir()))),
             cdp_endpoint=os.environ.get("SPANAI_CDP_ENDPOINT", "http://127.0.0.1:9224"),
+            python_executable=os.environ.get("SPANAI_PYTHON", "python"),
             conda_executable=os.environ.get("SPANAI_CONDA_EXE", "conda"),
             control_only=os.environ.get("SPANAI_CONTROL_ONLY", "0") in {"1", "true", "True"},
             worker_token=os.environ.get("SPANAI_WORKER_TOKEN"),

@@ -70,6 +70,7 @@ def create_app(settings: Settings | None = None, runner: Any | None = None, disp
         script_repo=settings.script_repo,
         store=store,
         log_dir=settings.log_dir,
+        python_executable=settings.python_executable,
         conda_executable=settings.conda_executable,
         delivery=delivery,
     )
