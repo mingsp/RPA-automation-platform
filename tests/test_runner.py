@@ -202,6 +202,38 @@ def test_conda_command_is_compatible_with_installed_conda_48(tmp_path):
     assert "--no-capture-output" not in command
 
 
+def test_python_runtime_uses_configured_platform_python(tmp_path):
+    script_repo = tmp_path / "scripts"
+    (script_repo / "package").mkdir(parents=True)
+    store = RunStore(tmp_path / "runs.sqlite3")
+    runner = JobRunner(
+        script_repo=script_repo,
+        store=store,
+        log_dir=tmp_path / "logs",
+        python_executable="C:/Python/python.exe",
+    )
+    job = AutomationJob(
+        id="python-job",
+        name="Python Job",
+        category="t1",
+        owner="automation",
+        enabled=True,
+        schedule=ScheduleConfig(type="manual"),
+        runtime=RuntimeConfig(type="python", env=None),
+        working_directory=Path("package"),
+        command=("python", "scripts/run_qnh_absence_history_export.py"),
+        outputs=OutputConfig(artifact_root=script_repo / "artifacts"),
+        retry=RetryConfig(max_attempts=1, retry_interval_seconds=60),
+        source_file=script_repo / "registry" / "t1" / "attendance" / "fake.yaml",
+        script_repo=script_repo,
+        resources=("skill:qnh-et-token",),
+    )
+
+    command = runner._build_command(job)
+
+    assert command == ["C:/Python/python.exe", "scripts/run_qnh_absence_history_export.py"]
+
+
 def test_job_runner_treats_conda_traceback_output_as_failure_even_with_zero_exit(tmp_path):
     script_repo = tmp_path / "scripts"
     package = script_repo / "package"

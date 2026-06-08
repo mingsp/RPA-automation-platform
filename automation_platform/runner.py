@@ -15,12 +15,14 @@ class JobRunner:
         script_repo: Path,
         store: RunStore,
         log_dir: Path,
+        python_executable: str = "python",
         conda_executable: str = "conda",
         delivery: Any | None = None,
     ) -> None:
         self.script_repo = script_repo
         self.store = store
         self.log_dir = log_dir
+        self.python_executable = python_executable
         self.conda_executable = conda_executable
         self.delivery = delivery
 
@@ -99,6 +101,11 @@ class JobRunner:
     def _build_command(self, job: AutomationJob) -> list[str]:
         if job.runtime.type == "local":
             return list(job.command)
+        if job.runtime.type == "python":
+            command = list(job.command)
+            if command and _is_python_executable(command[0]):
+                command = command[1:]
+            return [self.python_executable, *command]
         if job.runtime.type == "conda":
             if not job.runtime.env:
                 raise ValueError(f"Conda job {job.id} is missing runtime.env")
@@ -110,6 +117,11 @@ class JobRunner:
                 *job.command,
             ]
         raise ValueError(f"Unsupported runtime type for {job.id}: {job.runtime.type}")
+
+
+def _is_python_executable(value: str) -> bool:
+    name = Path(value).name.lower()
+    return name in {"python", "python.exe", "py", "py.exe"}
 
 
 def _parse_manifest(output_text: str) -> dict[str, Any]:

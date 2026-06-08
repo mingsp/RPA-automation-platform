@@ -63,6 +63,13 @@ Set-Location (Join-Path $env:SPANAI_HOME "playwright-automations\packages\financ
 python -m pip install -r requirements.txt
 ```
 
+Install T-1 automation dependencies when running QNH absence range exports:
+
+```powershell
+Set-Location (Join-Path $env:SPANAI_HOME "playwright-automations\packages\t1-processing")
+python -m pip install -r requirements.txt
+```
+
 ## 4. Configure Local Environment
 
 Create a local file that is not committed to Git:
@@ -90,6 +97,25 @@ $env:SPANAI_DINGTALK_CHAT_ID = "<target-group-chat-id>"
 ```
 
 Keep DingTalk secrets and group identifiers only in `.env.local.ps1` or machine-level environment variables. Do not commit them.
+
+For `t1-qnh-absence-history-export`, configure the QNH token skill and absence import database through local environment variables only:
+
+```powershell
+$env:QNH_ET_DB_HOST = "<qnh-cookie-db-host>"
+$env:QNH_ET_DB_USER = "<qnh-cookie-db-user>"
+$env:QNH_ET_DB_PASSWORD = "<qnh-cookie-db-password>"
+$env:QNH_ET_DB_NAME = "<qnh-cookie-db-name>"
+$env:QNH_ET_PLATFORM = "牵牛花"
+$env:QNH_ET_ACCOUNT = "<qnh-account>"
+$env:QNH_ET_TOKEN_SKILL_PATH = "<spanai-automation-workspace>\playwright-automations\skills\qnh-et-token"
+
+$env:QNH_ABSENCE_DB_HOST = "<qnh-business-db-host>"
+$env:QNH_ABSENCE_DB_USER = "<qnh-business-db-user>"
+$env:QNH_ABSENCE_DB_PASSWORD = "<qnh-business-db-password>"
+$env:QNH_ABSENCE_DB_NAME = "<qnh-business-db-name>"
+$env:QNH_ABSENCE_DOWNLOAD_DIR = "<qnh-absence-download-directory>"
+$env:QNH_MTGSIG_URL = "<qnh-mtgsig-url>"
+```
 
 To find the Python path for the conda environment:
 
@@ -176,10 +202,16 @@ When DingTalk is configured, the platform pushes the three final files to the co
 
 ## 8. Enable Monday Schedule
 
-The job registry is in:
+The finance job registry is in:
 
 ```text
 ..\playwright-automations\registry\finance-weekly-export.yaml
+```
+
+The QNH absence range export registry is nested by business directory:
+
+```text
+..\playwright-automations\registry\t1\attendance\t1-qnh-absence-history-export.yaml
 ```
 
 Current schedule:

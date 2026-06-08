@@ -11,6 +11,12 @@ def write_registry(script_repo: Path, content: str) -> None:
     (registry_dir / "finance-weekly-export.yaml").write_text(content, encoding="utf-8")
 
 
+def write_nested_registry(script_repo: Path, content: str) -> None:
+    registry_dir = script_repo / "registry" / "t1" / "attendance"
+    registry_dir.mkdir(parents=True)
+    (registry_dir / "t1-qnh-absence-history-export.yaml").write_text(content, encoding="utf-8")
+
+
 def test_load_registry_reads_finance_job_and_resolves_paths(tmp_path):
     write_registry(
         tmp_path,
@@ -89,6 +95,46 @@ retry:
     assert jobs[0].id == "disabled-job"
     assert jobs[0].enabled is False
     assert jobs[0].schedule.type == "manual"
+
+
+def test_load_registry_reads_nested_business_registry_files(tmp_path):
+    write_nested_registry(
+        tmp_path,
+        """
+id: t1-qnh-absence-history-export
+name: QNH Absence History Export
+category: t1
+folder: attendance
+description: Export QNH range-based absence data and import it into MySQL.
+owner: T-1 Automation
+enabled: false
+schedule:
+  type: manual
+runtime:
+  type: python
+working_directory: packages/t1-processing
+command:
+  - scripts/run_qnh_absence_history_export.py
+outputs:
+  artifact_root: packages/t1-processing/outputs
+resources:
+  - skill:qnh-et-token
+  - database:qnh-data
+retry:
+  max_attempts: 1
+  retry_interval_seconds: 300
+""",
+    )
+
+    jobs = load_registry(tmp_path)
+
+    assert len(jobs) == 1
+    job = jobs[0]
+    assert job.id == "t1-qnh-absence-history-export"
+    assert job.category == "t1"
+    assert job.folder == "attendance"
+    assert job.runtime.type == "python"
+    assert job.source_file == tmp_path / "registry" / "t1" / "attendance" / "t1-qnh-absence-history-export.yaml"
 
 
 def test_load_registry_rejects_missing_required_fields(tmp_path):

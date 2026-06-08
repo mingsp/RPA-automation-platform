@@ -38,7 +38,7 @@ flowchart LR
 
 ## Job Lifecycle
 
-1. Register a script in `playwright-automations/registry/*.yaml`.
+1. Register a script in `playwright-automations/registry/**/*.yaml`.
 2. Platform loads metadata: name, category, owner, runtime, command, schedule, retry, artifact root, and resource locks.
 3. User clicks run, or scheduler triggers the job.
 4. Queue accepts the run if worker capacity and resource locks allow it.
@@ -137,6 +137,8 @@ Every automation package should expose:
 - Deterministic output directory controlled by env or CLI argument.
 - Focused tests for date logic, manifest logic, file post-processing, and platform-specific export record parsing.
 - No hardcoded local user paths.
+
+Registry files may be grouped by business directory, such as `registry/t1/attendance/*.yaml`. Jobs that declare `runtime.type: python` run with `SPANAI_PYTHON`; if the registry command starts with `python`, the platform replaces that executable with `SPANAI_PYTHON`.
 
 ## Current Finance Contract
 
